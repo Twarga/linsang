@@ -46,26 +46,26 @@
       "phase": 1,
       "title": "Build MicroIndex pure-Rust BM25 + 1-bit SIMD signature search & Wiki-Mini packer",
       "category": "rust_core",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "< 1 ms lookup on 50k chunks, < 2 MB resident RAM, recall benchmark logged",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "DeepSeek V4.1 Flash workhorse."
+      "notes": "25/25 tests, 0 clippy warnings, 10k bench p95=11.7us BM25-only (binary branch off by default), DeepSeek cross-family audit PASS + save_to_path temp-alias nit fixed."
     },
     {
       "id": "P1-PURESCRAPE",
       "phase": 1,
       "title": "Build PureScrape 256 KB arena HTML-to-evidence cleaner",
       "category": "rust_core",
-      "status": "pending",
+      "status": "in_progress",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "Zero heap growth inside hot loop, strips boilerplate, emits <= 450-token evidence cards",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": ""
+      "notes": "Attempt 1 rejected by DeepSeek: O(n^2) find(';') CPU DoS on &-flood and in-loop heap allocs in is_cookie_text/skip_stack/block_ranges."
     },
     {
       "id": "P1-DELTALOCK-SITEFORGE",
