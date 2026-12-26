@@ -209,6 +209,19 @@ class LabctlInvariantTests(unittest.TestCase):
         # (100k * 0.15 + 900k * 0.003 + 100k * 0.60) / 1M = 0.015 + 0.0027 + 0.06 = 0.0777
         self.assertAlmostEqual(labctl.estimate_commandcode_cost(ndjson), 0.0777, places=5)
 
+        # Also parses camelCase keys emitted by Command Code CLI JSON results.
+        camel = json.dumps(
+            {
+                "type": "result",
+                "usage": {
+                    "inputTokens": 801282,
+                    "cacheReadTokens": 622592,
+                    "outputTokens": 90298,
+                },
+            }
+        )
+        self.assertAlmostEqual(labctl.estimate_commandcode_cost(camel), 0.08285, places=5)
+
     def test_5_cross_family_critic_gate(self) -> None:
         rc = labctl.main(
             [

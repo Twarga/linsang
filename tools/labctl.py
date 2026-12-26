@@ -212,9 +212,15 @@ def estimate_commandcode_cost(stdout_text: str) -> float:
                 total_cost = float(usage["cost"])
                 found_explicit_cost = True
             else:
-                inp = float(usage.get("input_tokens", 0) or 0)
-                cached = float(usage.get("cached_tokens", usage.get("cache_read_tokens", 0)) or 0)
-                out = float(usage.get("output_tokens", 0) or 0)
+                inp = float(usage.get("input_tokens", usage.get("inputTokens", 0)) or 0)
+                cached = float(
+                    usage.get(
+                        "cached_tokens",
+                        usage.get("cache_read_tokens", usage.get("cacheReadTokens", 0)),
+                    )
+                    or 0
+                )
+                out = float(usage.get("output_tokens", usage.get("outputTokens", 0)) or 0)
                 billable_in = max(0.0, inp - cached)
                 est = (
                     (billable_in * DS_INPUT_USD_PER_M)
