@@ -1,0 +1,24 @@
+Perform a strict, adversarial, concise READ-ONLY code audit of `linsang-deltalock` and `linsang-siteforge` inside `.lab/worktrees/P1-DELTALOCK-SITEFORGE` (do NOT edit any files):
+
+1. `linsang-deltalock`:
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-deltalock/src/strict_json.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-deltalock/src/patch.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-deltalock/src/schema.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-deltalock/src/lib.rs`
+
+2. `linsang-siteforge`:
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-siteforge/src/theme.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-siteforge/src/blocks.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-siteforge/src/compiler.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-siteforge/src/verifier.rs`
+   - `.lab/worktrees/P1-DELTALOCK-SITEFORGE/crates/linsang-siteforge/src/lib.rs`
+
+Check specifically for:
+- `strict_json.rs`: RFC 8259 edge cases, surrogate-pair panics/overflows, O(n) scanning, duplicate-key bypasses, depth/size limits.
+- `patch.rs` & `schema.rs`: sequential op validation bugs, rollback integrity, integer overflow, pinned `llguidance` subset violations, cache bounds.
+- `compiler.rs`, `theme.rs`, `verifier.rs`: XSS/HTML attribute escaping gaps, `sanitize_url` bypasses, WCAG math errors, panics on untrusted inputs, Rust 1.101 clippy lints (`chunks_exact`, `question_mark`, unused deps).
+
+Only `REJECT` on genuine bugs, panics, security flaws, or violated invariants (label minor nits separately as non-blocking). Cite exact `file:line` for every finding. End your response with these EXACT two lines:
+VERDICT_DELTALOCK: PASS
+VERDICT_SITEFORGE: PASS
+(Replace `PASS` with `REJECT` for either crate with genuine blocking defects, listing concrete `file:line` blockers right above the verdict lines.)
