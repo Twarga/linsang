@@ -95,7 +95,7 @@ fn dark_showcase() -> SiteDocument {
                         },
                         MetricItem {
                             label: "Lookup p95".into(),
-                            value: "11.7 us".into(),
+                            value: "11.7 µs".into(),
                             comparison: "10k chunks".into(),
                         },
                         MetricItem {
@@ -196,7 +196,7 @@ fn dark_showcase() -> SiteDocument {
                 block: BlockSpec::BenchmarkTable {
                     title: "Measured Batch A retrieval baseline".into(),
                     subhead: "Deterministic 10,000-passage Rust release benchmark.".into(),
-                    columns: vec!["Recall@20".into(), "MRR".into(), "p95 (us)".into(), "Size".into()],
+                    columns: vec!["Recall@20".into(), "MRR".into(), "p95 (µs)".into(), "Size".into()],
                     rows: vec![
                         BenchmarkRow {
                             model: "BM25-only (default)".into(),

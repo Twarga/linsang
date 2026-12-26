@@ -38,7 +38,10 @@ pub fn escape_html(input: &str) -> String {
 /// Validate and return a safe `href` URL, rejecting `javascript:`, `data:`, and `vbscript:`.
 pub fn sanitize_url(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty()
+        || trimmed.starts_with("//")
+        || trimmed.bytes().any(|b| b < 0x20 || b == 0x7F)
+    {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -145,6 +148,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible {{
 .shell {{ max-width: 1200px; margin: 0 auto; padding: 0 32px; }}
 .section {{ padding: 80px 0; }}
 .section + .section {{ border-top: 1px solid var(--hairline); }}
+.section-compact {{ padding: 36px 0; border-top: 1px solid var(--hairline); }}
 .section-head {{ max-width: 640px; margin-bottom: 40px; }}
 .eyebrow {{
   display: inline-flex;
@@ -221,13 +225,15 @@ p {{ margin: 0; color: var(--ink-2); }}
 .nav-links {{ display: flex; align-items: center; gap: 24px; font-size: 14px; color: var(--ink-2); }}
 .nav-links a:hover {{ color: var(--ink); }}
 .hero-split {{
-  padding: 88px 0 80px;
+  padding-top: 88px;
+  padding-bottom: 80px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
   gap: 48px;
   align-items: center;
 }}
-.hero-editorial {{ padding: 104px 0 80px; max-width: 780px; }}
+.hero-editorial {{ padding-top: 96px; padding-bottom: 56px; }}
+.hero-editorial-inner {{ max-width: 780px; }}
 .hero-editorial .caption {{ margin-top: 24px; font-size: 13px; color: var(--ink-3); font-family: var(--font-mono); }}
 .panel {{
   background: var(--bg-card);
@@ -390,14 +396,16 @@ details p {{ margin-top: 12px; max-width: 680px; }}
 @media (max-width: 768px) {{
   .shell {{ padding: 0 20px; }}
   .section {{ padding: 56px 0; }}
+  .section-compact {{ padding: 28px 0; }}
   h1 {{ font-size: 36px; line-height: 1.08; }}
   h2 {{ font-size: 26px; }}
   .nav-links {{ display: none; }}
   .hero-split, .asym-grid, .feature-grid, .diagram-row, .split-2, .steps-grid, .cmp-grid, .pricing-grid {{
     grid-template-columns: minmax(0, 1fr);
   }}
-  .hero-split {{ padding: 48px 0 56px; gap: 32px; }}
-  .hero-editorial {{ padding: 64px 0 56px; }}
+  .hero-split {{ padding-top: 48px; padding-bottom: 56px; gap: 32px; }}
+  .hero-editorial {{ padding-top: 56px; padding-bottom: 44px; }}
+  .console-lines {{ font-size: 12px; white-space: nowrap; }}
   .metrics-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
   .mini-metrics {{ grid-template-columns: minmax(0, 1fr); }}
   .changelog-row {{ grid-template-columns: minmax(0, 1fr); gap: 4px; }}
@@ -500,7 +508,7 @@ fn render_block(out: &mut String, id: &str, spec: &BlockSpec) {
         } => {
             let _ = write!(
                 out,
-                "<section id=\"{safe_id}\" class=\"shell hero-editorial\"><div class=\"eyebrow\"><span class=\"dot\"></span><span>{}</span></div><h1>{}</h1><p class=\"subhead\">{}</p><div class=\"actions\">",
+                "<section id=\"{safe_id}\" class=\"shell hero-editorial\"><div class=\"hero-editorial-inner\"><div class=\"eyebrow\"><span class=\"dot\"></span><span>{}</span></div><h1>{}</h1><p class=\"subhead\">{}</p><div class=\"actions\">",
                 escape_html(eyebrow),
                 escape_html(headline),
                 escape_html(subhead),
@@ -511,7 +519,7 @@ fn render_block(out: &mut String, id: &str, spec: &BlockSpec) {
             }
             let _ = write!(
                 out,
-                "</div><div class=\"caption\">{}</div></section>",
+                "</div><div class=\"caption\">{}</div></div></section>",
                 escape_html(caption)
             );
         }
@@ -534,7 +542,7 @@ fn render_block(out: &mut String, id: &str, spec: &BlockSpec) {
         BlockSpec::LogoBar { caption, names } => {
             let _ = write!(
                 out,
-                "<section id=\"{safe_id}\" class=\"section\"><div class=\"shell logo-bar\"><span class=\"logo-caption\">{}</span><div class=\"logo-list\">",
+                "<section id=\"{safe_id}\" class=\"section-compact\"><div class=\"shell logo-bar\"><span class=\"logo-caption\">{}</span><div class=\"logo-list\">",
                 escape_html(caption),
             );
             for name in names {

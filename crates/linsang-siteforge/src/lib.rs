@@ -500,6 +500,8 @@ mod tests {
         let report = verify_site(&doc);
         assert!(!report.passed);
         assert!(report.errors.iter().any(|e| e.code == "unsafe_url"));
+        assert_eq!(sanitize_url("//evil.example"), None);
+        assert_eq!(sanitize_url("https://ok.test\nfoo"), None);
     }
 
     #[test]
