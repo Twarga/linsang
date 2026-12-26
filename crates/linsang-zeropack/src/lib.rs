@@ -78,9 +78,34 @@ impl ModuleKind {
     }
 }
 
-/// Errors returned when validating a decoded [`ZeroPackHeader`].
+mod pack;
+mod store;
+mod wire;
+
+pub use pack::*;
+pub use store::*;
+pub use wire::*;
+
+/// Wire, integrity and filesystem errors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZeroPackError {
+    Io(std::io::ErrorKind),
+    InvalidSectionType(u32),
+    InvalidCompression(u32),
+    InvalidEncoding(SectionType),
+    InvalidRange,
+    Overlap,
+    Duplicate(SectionType),
+    Missing(SectionType),
+    MissingJudgeWeights,
+    HeaderDigest,
+    SectionDigest(SectionType),
+    InvalidPadding,
+    SizeMismatch,
+    CompressionLimit,
+    InvalidFrame,
+    InvalidPackId,
+    InvalidGeneration,
     /// Header magic bytes do not match [`ZEROPACK_MAGIC`].
     InvalidMagic,
     /// Wire format version is unsupported.
@@ -94,14 +119,34 @@ pub enum ZeroPackError {
     /// Section count exceeds [`ZEROPACK_MAX_SECTIONS`].
     TooManySections(u32),
     /// Header `total_size` disagrees with observed file length.
-    FileSizeMismatch { header: u64, actual: u64 },
+    FileSizeMismatch {
+        header: u64,
+        actual: u64,
+    },
     /// `total_size` is not a multiple of [`ZEROPACK_SECTION_ALIGN`].
     UnalignedFileSize(u64),
     /// `total_size` exceeds `isize::MAX` (unsafe for contiguous slice/mmap).
     FileTooLarge(u64),
     /// Header + section directory exceeds `total_size` (or overflows `u64`).
-    DirectoryOutOfBounds { dir_end: u64, total_size: u64 },
+    DirectoryOutOfBounds {
+        dir_end: u64,
+        total_size: u64,
+    },
 }
+
+impl From<std::io::Error> for ZeroPackError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.kind())
+    }
+}
+
+impl std::fmt::Display for ZeroPackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ZeroPack error: {self:?}")
+    }
+}
+
+impl std::error::Error for ZeroPackError {}
 
 /// Fixed 128-byte little-endian header at offset `0` of every `.lnsg` file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,8 +249,8 @@ impl ZeroPackHeader {
         if self.version != ZEROPACK_VERSION {
             return Err(ZeroPackError::UnsupportedVersion(self.version));
         }
-        let kind = ModuleKind::from_u8(self.kind)
-            .ok_or(ZeroPackError::InvalidModuleKind(self.kind))?;
+        let kind =
+            ModuleKind::from_u8(self.kind).ok_or(ZeroPackError::InvalidModuleKind(self.kind))?;
         if self.flags != 0 {
             return Err(ZeroPackError::UnsupportedFlags(self.flags));
         }
@@ -234,18 +279,7 @@ impl ZeroPackHeader {
             return Err(ZeroPackError::UnalignedFileSize(self.total_size));
         }
 
-        let dir_bytes = u64::from(self.section_count)
-            .checked_mul(ZEROPACK_SECTION_ENTRY_LEN)
-            .ok_or(ZeroPackError::DirectoryOutOfBounds {
-                dir_end: u64::MAX,
-                total_size: self.total_size,
-            })?;
-        let dir_end = (ZEROPACK_HEADER_LEN as u64)
-            .checked_add(dir_bytes)
-            .ok_or(ZeroPackError::DirectoryOutOfBounds {
-                dir_end: u64::MAX,
-                total_size: self.total_size,
-            })?;
+        let dir_end = wire::directory_end(self.section_count)?;
         if dir_end > self.total_size {
             return Err(ZeroPackError::DirectoryOutOfBounds {
                 dir_end,
@@ -317,7 +351,10 @@ mod tests {
     fn malformed_headers_fail_with_expected_errors() {
         let mut bad_magic = ZeroPackHeader::new(ModuleKind::Skill, 0, 128);
         bad_magic.magic[0] = b'X';
-        assert_eq!(bad_magic.validate_header(128), Err(ZeroPackError::InvalidMagic));
+        assert_eq!(
+            bad_magic.validate_header(128),
+            Err(ZeroPackError::InvalidMagic)
+        );
 
         let mut bad_ver = ZeroPackHeader::new(ModuleKind::Skill, 0, 128);
         bad_ver.version = 2;
