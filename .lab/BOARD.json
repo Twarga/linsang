@@ -33,7 +33,7 @@
       "phase": 1,
       "title": "Implement full ZeroPack (.lnsg) writer, mmap reader, BLAKE3 verifier, and CLI packer",
       "category": "rust_unsafe",
-      "status": "pending",
+      "status": "in_progress",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "Round-trip all 8 ModuleKinds, reject truncated/corrupt/unaligned packs, 0 clippy warnings",

@@ -1,3 +1,6 @@
 {"ts": "2026-12-26T22:47:16.623430Z", "event": "sync_colab", "balance_cu": 285.08, "spent_cu": 0.0}
 {"ts": "2026-12-26T22:49:34.205247Z", "event": "dispatch_ok", "task": "P0-AUDIT", "provider": "codex", "model": "gpt-6.3-astra", "output": ".lab/reviews/phase0_astra_review.md"}
 {"ts": "2026-12-26T22:51:21.589342Z", "event": "critic_verdict", "task": "P0-AUDIT", "builder": "gemini", "critic": "astra", "verdict": "PASS", "attempts": 1, "note": "5 critical contracts incorporated into LNSG-SPEC v1.0-rc2, ARCHITECTURE.md, and linsang-zeropack."}
+{"ts": "2026-12-26T23:02:39.278049Z", "event": "dispatch_ok", "task": "P1-ZEROPACK", "provider": "codex", "model": "gpt-6.3-astra", "output": ".lab/reviews/p1_zeropack_build.md"}
+{"ts": "2026-12-26T23:06:40.753683Z", "event": "commandcode_rate_limited", "task": "P1-PURESCRAPE", "model": "deepseek/deepseek-v4.1-flash", "returncode": 6}
+{"ts": "2026-12-26T23:06:40.808171Z", "event": "commandcode_rate_limited", "task": "P1-MICROINDEX", "model": "deepseek/deepseek-v4.1-flash", "returncode": 6}
