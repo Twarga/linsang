@@ -459,7 +459,9 @@ impl MicroIndex {
     /// Persist this index to disk atomically (write sibling temp file, then rename).
     pub fn save_to_path(&self, path: impl AsRef<Path>) -> Result<(), MicroIndexError> {
         let target = path.as_ref();
-        let tmp = target.with_extension("tmp");
+        let mut tmp_os = target.as_os_str().to_os_string();
+        tmp_os.push(format!(".linsang-tmp-{}", std::process::id()));
+        let tmp = std::path::PathBuf::from(tmp_os);
         let bytes = self.to_bytes();
         fs::write(&tmp, &bytes)?;
         if let Err(err) = fs::rename(&tmp, target) {
