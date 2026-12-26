@@ -28,13 +28,12 @@ fn lookup_named(name: &str) -> Option<char> {
 }
 
 fn decode_numeric(body: &str) -> Option<char> {
+    let rest = body.strip_prefix('#')?;
     let (digits, radix) =
-        if let Some(rest) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
-            (rest, 16)
-        } else if let Some(rest) = body.strip_prefix('#') {
-            (rest, 10)
+        if let Some(hex) = rest.strip_prefix('x').or_else(|| rest.strip_prefix('X')) {
+            (hex, 16)
         } else {
-            return None;
+            (rest, 10)
         };
 
     if digits.is_empty() || digits.len() > MAX_NUMERIC_DIGITS {
