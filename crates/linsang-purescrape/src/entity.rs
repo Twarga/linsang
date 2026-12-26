@@ -2,7 +2,7 @@
 
 use crate::arena::ArenaScratch;
 
-const MAX_ENTITY_BODY: usize = 16;
+pub(crate) const MAX_ENTITY_BODY: usize = 16;
 const MAX_NUMERIC_DIGITS: usize = 7;
 
 fn lookup_named(name: &str) -> Option<char> {
@@ -28,13 +28,14 @@ fn lookup_named(name: &str) -> Option<char> {
 }
 
 fn decode_numeric(body: &str) -> Option<char> {
-    let (digits, radix) = if let Some(rest) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
-        (rest, 16)
-    } else if let Some(rest) = body.strip_prefix('#') {
-        (rest, 10)
-    } else {
-        return None;
-    };
+    let (digits, radix) =
+        if let Some(rest) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
+            (rest, 16)
+        } else if let Some(rest) = body.strip_prefix('#') {
+            (rest, 10)
+        } else {
+            return None;
+        };
 
     if digits.is_empty() || digits.len() > MAX_NUMERIC_DIGITS {
         return None;
@@ -42,7 +43,10 @@ fn decode_numeric(body: &str) -> Option<char> {
     let code = u32::from_str_radix(digits, radix).ok()?;
     // Reject NUL, surrogates (handled by char::from_u32), > U+10FFFF, and C0/C1 controls
     // except tab/LF/CR.
-    if code == 0 || (code < 0x20 && !matches!(code, 0x09 | 0x0A | 0x0D)) || (0x7F..=0x9F).contains(&code) {
+    if code == 0
+        || (code < 0x20 && !matches!(code, 0x09 | 0x0A | 0x0D))
+        || (0x7F..=0x9F).contains(&code)
+    {
         return None;
     }
     char::from_u32(code)
@@ -60,6 +64,18 @@ pub fn resolve_entity(body: &str) -> Option<char> {
     }
 }
 
+/// Bounded O(1) entity lookup scanning at most `MAX_ENTITY_BODY + 1` bytes.
+///
+/// Never scans the full remainder on `&`-flood inputs.
+pub(crate) fn find_bounded_entity(after_amp: &str) -> Option<(char, usize)> {
+    let scan_len = after_amp.len().min(MAX_ENTITY_BODY + 1);
+    let window = &after_amp.as_bytes()[..scan_len];
+    let semi = window.iter().position(|&b| b == b';')?;
+    // `b';'` is ASCII, so `semi` and `semi + 1` are always valid UTF-8 char boundaries.
+    let ch = resolve_entity(&after_amp[..semi])?;
+    Some((ch, semi + 1))
+}
+
 /// Decode entities in `input` directly into `arena` without heap allocation.
 pub fn decode_entities_into(input: &str, arena: &mut ArenaScratch) {
     let mut rest = input;
@@ -68,15 +84,10 @@ pub fn decode_entities_into(input: &str, arena: &mut ArenaScratch) {
             arena.push_str(&rest[..amp]);
         }
         let after_amp = &rest[amp + 1..];
-        if let Some(semi) = after_amp.find(';') {
-            if semi <= MAX_ENTITY_BODY {
-                let body = &after_amp[..semi];
-                if let Some(ch) = resolve_entity(body) {
-                    arena.push_char(ch);
-                    rest = &after_amp[semi + 1..];
-                    continue;
-                }
-            }
+        if let Some((ch, consumed)) = find_bounded_entity(after_amp) {
+            arena.push_char(ch);
+            rest = &after_amp[consumed..];
+            continue;
         }
         // Keep the literal '&' when not a valid/supported entity reference.
         arena.push_char('&');
@@ -94,15 +105,10 @@ pub fn decode_entities(input: &str) -> String {
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
         let after_amp = &rest[amp + 1..];
-        if let Some(semi) = after_amp.find(';') {
-            if semi <= MAX_ENTITY_BODY {
-                let body = &after_amp[..semi];
-                if let Some(ch) = resolve_entity(body) {
-                    out.push(ch);
-                    rest = &after_amp[semi + 1..];
-                    continue;
-                }
-            }
+        if let Some((ch, consumed)) = find_bounded_entity(after_amp) {
+            out.push(ch);
+            rest = &after_amp[consumed..];
+            continue;
         }
         out.push('&');
         rest = after_amp;

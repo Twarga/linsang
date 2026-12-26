@@ -257,4 +257,43 @@ mod tests {
         assert!(scraper.arena().high_water_bytes() > 0);
         assert!(scraper.arena().high_water_bytes() <= ARENA_CAPACITY);
     }
+
+    #[test]
+    fn handles_ampersand_flood_in_linear_time() {
+        let mut html = Vec::with_capacity(512 * 1024 + 16);
+        html.extend_from_slice(b"<html><body><p>");
+        html.resize(html.len() + 512 * 1024, b'&');
+        html.extend_from_slice(b"</p></body></html>");
+
+        let start = std::time::Instant::now();
+        let mut scraper = PureScrape::default();
+        let page = scraper.scrape_bytes(&html);
+        let elapsed = start.elapsed();
+
+        assert!(
+            elapsed < std::time::Duration::from_millis(500),
+            "ampersand flood took {elapsed:?} (expected linear < 500ms)"
+        );
+        assert!(page.truncated);
+        assert!(page.arena_bytes_used <= ARENA_CAPACITY);
+    }
+
+    #[test]
+    fn handles_deeply_nested_skip_tags_without_unbounded_growth() {
+        let mut html = String::from("<html><body>");
+        for _ in 0..1000 {
+            html.push_str("<div class=\"cookie-banner\">noise ");
+        }
+        for _ in 0..1000 {
+            html.push_str("</div>");
+        }
+        html.push_str("<p>Surviving article paragraph after deep boilerplate.</p></body></html>");
+
+        let mut scraper = PureScrape::default();
+        let page = scraper.scrape_bytes(html.as_bytes());
+        assert_eq!(
+            page.blocks,
+            vec!["Surviving article paragraph after deep boilerplate."]
+        );
+    }
 }

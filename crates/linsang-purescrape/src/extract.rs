@@ -1,9 +1,12 @@
 //! Streaming byte-level HTML-to-text cleaner backed by a fixed [`ArenaScratch`].
+//!
+//! Zero heap allocations occur inside the HTML scanning loop; strings are
+//! materialized once at the end when building [`ScrapedPage`].
 
 use serde::{Deserialize, Serialize};
 
 use crate::arena::ArenaScratch;
-use crate::entity::decode_entities;
+use crate::entity::find_bounded_entity;
 
 /// Clean structured text extracted from a single HTML document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,12 +74,162 @@ const BOILERPLATE_ATTR_HINTS: &[&[u8]] = &[
     b"cc-banner",
 ];
 
-const COOKIE_TEXT_PHRASES: &[&str] = &[
-    "we use cookies",
-    "accept all cookies",
-    "cookie preferences",
-    "manage cookie settings",
+const COOKIE_TEXT_PHRASES: &[&[u8]] = &[
+    b"we use cookies",
+    b"accept all cookies",
+    b"cookie preferences",
+    b"manage cookie settings",
 ];
+
+const MAX_SKIP_DEPTH: usize = 64;
+const MAX_TITLE_BYTES: usize = 512;
+const MAX_DATE_BYTES: usize = 128;
+
+/// Fixed inline skip-tag stack with saturation counter (zero heap allocation).
+struct SkipStack {
+    entries: [([u8; 32], usize); MAX_SKIP_DEPTH],
+    len: usize,
+    overflow_depth: usize,
+}
+
+impl SkipStack {
+    const fn new() -> Self {
+        Self {
+            entries: [([0u8; 32], 0); MAX_SKIP_DEPTH],
+            len: 0,
+            overflow_depth: 0,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn push(&mut self, name: [u8; 32], name_len: usize) {
+        if self.len < MAX_SKIP_DEPTH {
+            self.entries[self.len] = (name, name_len);
+            self.len += 1;
+        } else {
+            self.overflow_depth = self.overflow_depth.saturating_add(1);
+        }
+    }
+
+    fn matches_top(&self, tag: &[u8]) -> bool {
+        if self.len == 0 {
+            return false;
+        }
+        let (ref buf, len) = self.entries[self.len - 1];
+        &buf[..len] == tag
+    }
+
+    fn close_tag(&mut self, tag: &[u8]) -> bool {
+        if self.len == 0 {
+            return false;
+        }
+        if self.overflow_depth > 0 && self.matches_top(tag) {
+            self.overflow_depth -= 1;
+            return true;
+        }
+        let mut pos = self.len;
+        while pos > 0 {
+            pos -= 1;
+            let (ref buf, len) = self.entries[pos];
+            if &buf[..len] == tag {
+                self.len = pos;
+                self.overflow_depth = 0;
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Fixed inline UTF-8 buffer for zero-alloc title/date capture during scanning.
+struct InlineText<const N: usize> {
+    buf: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> InlineText<N> {
+    const fn new() -> Self {
+        Self {
+            buf: [0u8; N],
+            len: 0,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn copy_trimmed_utf8(&mut self, src: &str) {
+        let trimmed = src.trim();
+        let bytes = trimmed.as_bytes();
+        let mut end = bytes.len().min(N);
+        while end > 0 && !trimmed.is_char_boundary(end) {
+            end -= 1;
+        }
+        self.buf[..end].copy_from_slice(&bytes[..end]);
+        self.len = end;
+    }
+
+    fn push_char(&mut self, ch: char) {
+        let mut tmp = [0u8; 4];
+        let enc = ch.encode_utf8(&mut tmp).as_bytes();
+        if self.len + enc.len() <= N {
+            self.buf[self.len..self.len + enc.len()].copy_from_slice(enc);
+            self.len += enc.len();
+        }
+    }
+
+    fn copy_raw_attr_lossy(&mut self, raw: &[u8]) {
+        self.len = 0;
+        for chunk in raw.utf8_chunks() {
+            let mut rest = chunk.valid();
+            while let Some(amp) = rest.find('&') {
+                for ch in rest[..amp].chars() {
+                    self.push_char(ch);
+                }
+                let after_amp = &rest[amp + 1..];
+                if let Some((ch, consumed)) = find_bounded_entity(after_amp) {
+                    self.push_char(ch);
+                    rest = &after_amp[consumed..];
+                } else {
+                    self.push_char('&');
+                    rest = after_amp;
+                }
+            }
+            for ch in rest.chars() {
+                self.push_char(ch);
+            }
+            if !chunk.invalid().is_empty() {
+                self.push_char('\u{FFFD}');
+            }
+        }
+        if let Ok(s) = std::str::from_utf8(&self.buf[..self.len]) {
+            let start = s.len() - s.trim_start().len();
+            let end = s.trim_end().len();
+            if start > 0 || end < self.len {
+                let new_len = end.saturating_sub(start);
+                self.buf.copy_within(start..end, 0);
+                self.len = new_len;
+            }
+        }
+    }
+
+    fn to_option_string(&self) -> Option<String> {
+        if self.len == 0 {
+            return None;
+        }
+        let s = std::str::from_utf8(&self.buf[..self.len]).ok()?;
+        let trimmed = s.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    }
+}
 
 fn is_ascii_ws(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0C')
@@ -233,20 +386,11 @@ fn is_cookie_banner_attrs(attrs: &[u8]) -> bool {
     false
 }
 
-fn bytes_to_clean_string_lossy(raw: &[u8]) -> String {
-    let mut s = String::new();
-    for chunk in raw.utf8_chunks() {
-        s.push_str(chunk.valid());
-        if !chunk.invalid().is_empty() {
-            s.push('\u{FFFD}');
-        }
-    }
-    decode_entities(&s).trim().to_string()
-}
-
 fn is_cookie_text(block: &str) -> bool {
-    let lower = block.to_ascii_lowercase();
-    COOKIE_TEXT_PHRASES.iter().any(|phrase| lower.contains(phrase))
+    let bytes = block.as_bytes();
+    COOKIE_TEXT_PHRASES
+        .iter()
+        .any(|phrase| contains_ci(bytes, phrase))
 }
 
 #[derive(Default)]
@@ -319,14 +463,10 @@ impl BlockState {
                 self.push_char(ch, in_link, arena);
             }
             let after_amp = &rest[amp + 1..];
-            if let Some(semi) = after_amp.find(';') {
-                if semi <= 16 {
-                    if let Some(decoded) = crate::entity::resolve_entity(&after_amp[..semi]) {
-                        self.push_char(decoded, in_link, arena);
-                        rest = &after_amp[semi + 1..];
-                        continue;
-                    }
-                }
+            if let Some((decoded, consumed)) = find_bounded_entity(after_amp) {
+                self.push_char(decoded, in_link, arena);
+                rest = &after_amp[consumed..];
+                continue;
             }
             self.push_char('&', in_link, arena);
             rest = after_amp;
@@ -336,7 +476,7 @@ impl BlockState {
         }
     }
 
-    fn flush(&mut self, arena: &mut ArenaScratch, block_ranges: &mut Vec<(usize, usize)>) {
+    fn flush(&mut self, arena: &mut ArenaScratch) {
         if self.total_chars == 0 {
             arena.truncate(self.start);
             self.begin(arena.mark());
@@ -357,7 +497,9 @@ impl BlockState {
             if final_end < end {
                 arena.truncate(final_end);
             }
-            block_ranges.push((self.start, final_end));
+            if !arena.push_block_range(self.start, final_end) {
+                arena.truncate(self.start);
+            }
         }
         self.begin(arena.mark());
     }
@@ -367,15 +509,14 @@ impl BlockState {
 pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
     arena.reset();
 
-    let mut title: Option<String> = None;
+    let mut title_buf = InlineText::<MAX_TITLE_BYTES>::new();
     let mut in_title = false;
     let mut title_start = 0usize;
-    let mut date: Option<String> = None;
+    let mut date_buf = InlineText::<MAX_DATE_BYTES>::new();
 
-    // Stack of currently skipped subtrees (inline fixed-size tag names, no per-tag alloc).
-    let mut skip_stack: Vec<([u8; 32], usize)> = Vec::new();
+    // Fixed inline stack for skipped subtrees + pre-allocated ArenaScratch block slots.
+    let mut skip_stack = SkipStack::new();
     let mut link_depth = 0usize;
-    let mut block_ranges: Vec<(usize, usize)> = Vec::new();
     let mut block = BlockState::default();
     block.begin(arena.mark());
 
@@ -429,20 +570,15 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
                     || tag_matches(tag, VOID_TAGS));
 
             if is_closing {
-                if let Some(pos) = skip_stack
-                    .iter()
-                    .rposition(|(entry, len)| &entry[..*len] == tag)
-                {
-                    skip_stack.truncate(pos);
+                if skip_stack.close_tag(tag) {
                     continue;
                 }
                 if tag == b"title" && in_title {
                     let t_end = arena.mark();
-                    let extracted = arena.slice(title_start..t_end).trim().to_string();
-                    arena.truncate(title_start);
-                    if title.is_none() && !extracted.is_empty() {
-                        title = Some(extracted);
+                    if title_buf.is_empty() {
+                        title_buf.copy_trimmed_utf8(arena.slice(title_start..t_end));
                     }
+                    arena.truncate(title_start);
                     in_title = false;
                     block.begin(arena.mark());
                     continue;
@@ -452,23 +588,19 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
                     continue;
                 }
                 if tag_matches(tag, BLOCK_TAGS) {
-                    block.flush(arena, &mut block_ranges);
+                    block.flush(arena);
                 }
                 continue;
             }
 
             if !skip_stack.is_empty() {
-                if !self_closing {
-                    if let Some((top, top_len)) = skip_stack.last() {
-                        if &top[..*top_len] == tag {
-                            skip_stack.push((name_buf, name_len));
-                        }
-                    }
+                if !self_closing && skip_stack.matches_top(tag) {
+                    skip_stack.push(name_buf, name_len);
                 }
                 continue;
             }
 
-            if tag == b"meta" && date.is_none() {
+            if tag == b"meta" && date_buf.is_empty() {
                 let prop = extract_attr(attrs, b"property").or_else(|| extract_attr(attrs, b"name"));
                 if let Some(p) = prop {
                     if contains_ci(p, b"article:published_time")
@@ -477,38 +609,32 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
                         || p.eq_ignore_ascii_case(b"date")
                     {
                         if let Some(content) = extract_attr(attrs, b"content") {
-                            let val = bytes_to_clean_string_lossy(content);
-                            if !val.is_empty() {
-                                date = Some(val);
-                            }
+                            date_buf.copy_raw_attr_lossy(content);
                         }
                     }
                 }
                 continue;
             }
-            if tag == b"time" && date.is_none() {
+            if tag == b"time" && date_buf.is_empty() {
                 if let Some(dt) = extract_attr(attrs, b"datetime") {
-                    let val = bytes_to_clean_string_lossy(dt);
-                    if !val.is_empty() {
-                        date = Some(val);
-                    }
+                    date_buf.copy_raw_attr_lossy(dt);
                 }
             }
 
             if tag_matches(tag, SKIP_SUBTREE_TAGS) || is_cookie_banner_attrs(attrs) {
-                block.flush(arena, &mut block_ranges);
+                block.flush(arena);
                 if !self_closing {
                     if tag == b"script" || tag == b"style" {
                         i = find_raw_text_end(html, i, tag);
                     } else {
-                        skip_stack.push((name_buf, name_len));
+                        skip_stack.push(name_buf, name_len);
                     }
                 }
                 continue;
             }
 
             if tag == b"title" {
-                block.flush(arena, &mut block_ranges);
+                block.flush(arena);
                 in_title = true;
                 title_start = arena.mark();
                 continue;
@@ -521,7 +647,7 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
             }
 
             if tag_matches(tag, BLOCK_TAGS) {
-                block.flush(arena, &mut block_ranges);
+                block.flush(arena);
             }
             continue;
         }
@@ -550,32 +676,32 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
 
     if in_title {
         let t_end = arena.mark();
-        let extracted = arena.slice(title_start..t_end).trim().to_string();
-        arena.truncate(title_start);
-        if title.is_none() && !extracted.is_empty() {
-            title = Some(extracted);
+        if title_buf.is_empty() {
+            title_buf.copy_trimmed_utf8(arena.slice(title_start..t_end));
         }
+        arena.truncate(title_start);
     }
 
-    block.flush(arena, &mut block_ranges);
+    block.flush(arena);
     let arena_bytes_used = arena.len();
     let truncated = arena.was_truncated();
-    let blocks: Vec<String> = block_ranges
-        .into_iter()
-        .map(|(s, e)| arena.slice(s..e).to_string())
+    let blocks: Vec<String> = arena
+        .block_ranges()
+        .iter()
+        .map(|&(s, e)| arena.slice(s..e).to_string())
         .collect();
     let mut hasher = blake3::Hasher::new();
-    for (idx, block) in blocks.iter().enumerate() {
+    for (idx, b) in blocks.iter().enumerate() {
         if idx > 0 {
             hasher.update(b"\n");
         }
-        hasher.update(block.as_bytes());
+        hasher.update(b.as_bytes());
     }
     let content_blake3 = *hasher.finalize().as_bytes();
 
     ScrapedPage {
-        title,
-        date,
+        title: title_buf.to_option_string(),
+        date: date_buf.to_option_string(),
         blocks,
         content_blake3,
         arena_bytes_used,

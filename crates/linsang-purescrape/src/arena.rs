@@ -5,6 +5,9 @@ use std::ops::Range;
 /// Fixed 256 KB scratch arena capacity.
 pub const ARENA_CAPACITY: usize = 256 * 1024;
 
+/// Fixed maximum number of extracted block ranges tracked inside [`ArenaScratch`].
+pub const MAX_EXTRACTED_BLOCKS: usize = 2048;
+
 /// Reusable fixed-capacity byte buffer guaranteeing zero reallocation on reuse.
 ///
 /// Always stores valid UTF-8. Pushing text that exceeds remaining space
@@ -15,6 +18,8 @@ pub struct ArenaScratch {
     len: usize,
     high_water: usize,
     truncated: bool,
+    blocks: Box<[(usize, usize)]>,
+    block_count: usize,
 }
 
 impl Default for ArenaScratch {
@@ -24,7 +29,7 @@ impl Default for ArenaScratch {
 }
 
 impl ArenaScratch {
-    /// Allocate a fixed 256 KB scratch arena.
+    /// Allocate a fixed 256 KB scratch arena and fixed block-range table.
     pub fn new() -> Self {
         Self::with_capacity(ARENA_CAPACITY)
     }
@@ -36,13 +41,16 @@ impl ArenaScratch {
             len: 0,
             high_water: 0,
             truncated: false,
+            blocks: vec![(0, 0); MAX_EXTRACTED_BLOCKS].into_boxed_slice(),
+            block_count: 0,
         }
     }
 
-    /// Clear logical contents while retaining the backing allocation and telemetry.
+    /// Clear logical contents while retaining backing allocations and telemetry.
     pub fn reset(&mut self) {
         self.len = 0;
         self.truncated = false;
+        self.block_count = 0;
     }
 
     /// Reset peak-usage telemetry to the current logical length.
@@ -50,7 +58,7 @@ impl ArenaScratch {
         self.high_water = self.len;
     }
 
-    /// Fixed capacity in bytes (never changes after construction).
+    /// Fixed text buffer capacity in bytes (never changes after construction).
     pub fn capacity(&self) -> usize {
         self.buf.len()
     }
@@ -70,7 +78,7 @@ impl ArenaScratch {
         self.buf.len().saturating_sub(self.len)
     }
 
-    /// Whether any write since the last [`Self::reset`] was truncated.
+    /// Whether any write or block insertion since the last [`Self::reset`] was truncated.
     pub fn was_truncated(&self) -> bool {
         self.truncated
     }
@@ -80,7 +88,7 @@ impl ArenaScratch {
         self.high_water
     }
 
-    /// Raw pointer to the fixed backing allocation (useful for zero-reallocation proofs).
+    /// Raw pointer to the fixed backing text buffer (useful for zero-reallocation proofs).
     pub fn as_ptr(&self) -> *const u8 {
         self.buf.as_ptr()
     }
@@ -99,6 +107,22 @@ impl ArenaScratch {
             }
             self.len = safe;
         }
+    }
+
+    /// Append a block range into the fixed pre-allocated slot table.
+    pub(crate) fn push_block_range(&mut self, start: usize, end: usize) -> bool {
+        if self.block_count >= self.blocks.len() {
+            self.truncated = true;
+            return false;
+        }
+        self.blocks[self.block_count] = (start, end);
+        self.block_count += 1;
+        true
+    }
+
+    /// Borrow all recorded block ranges for the current document.
+    pub(crate) fn block_ranges(&self) -> &[(usize, usize)] {
+        &self.blocks[..self.block_count]
     }
 
     /// Append a single UTF-8 character if space remains; otherwise mark truncated.
