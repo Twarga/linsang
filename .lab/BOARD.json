@@ -33,13 +33,13 @@
       "phase": 1,
       "title": "Implement full ZeroPack (.lnsg) writer, mmap reader, BLAKE3 verifier, and CLI packer",
       "category": "rust_unsafe",
-      "status": "in_progress",
+      "status": "done",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "Round-trip all 8 ModuleKinds, reject truncated/corrupt/unaligned packs, 0 clippy warnings",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "Scalpel task #1 reserved for Astra."
+      "notes": "Full ZeroPack writer/reader/store/CLI verified: 13/13 tests, 0 clippy warnings, inter-section zero-padding hardened."
     },
     {
       "id": "P1-MICROINDEX",
