@@ -495,6 +495,41 @@ def cmd_check_policy(args: argparse.Namespace) -> int:
     return code
 
 
+def worktree_path_for(root: Path, task_id: str) -> Path:
+    safe_id = re.sub(r"[^A-Za-z0-9._-]+", "-", task_id.strip())
+    return root / ".lab" / "worktrees" / safe_id
+
+
+def ensure_worktree(root: Path, task_id: str) -> Path:
+    wt_path = worktree_path_for(root, task_id)
+    if wt_path.exists():
+        return wt_path
+    wt_path.parent.mkdir(parents=True, exist_ok=True)
+    branch = f"task/{task_id}"
+    branch_check = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
+        cwd=str(root),
+        check=False,
+    )
+    if branch_check.returncode == 0:
+        cmd = ["git", "worktree", "add", str(wt_path), branch]
+    else:
+        cmd = ["git", "worktree", "add", "-b", branch, str(wt_path), "HEAD"]
+    res = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        raise RuntimeError(f"git worktree add failed: {res.stderr.strip()}")
+    return wt_path
+
+
+def build_commandcode_cmd(prompt_text: str, model: str, read_only: bool) -> list[str]:
+    cmd = ["commandcode", "-p", prompt_text, "-m", model, "--output-format", "json"]
+    if read_only:
+        cmd.extend(["--permission-mode", "plan"])
+    else:
+        cmd.extend(["-t", "--permission-mode", "yolo"])
+    return cmd
+
+
 def cmd_dispatch(args: argparse.Namespace) -> int:
     lab_dir = get_lab_dir(args.root)
     board_path = lab_dir / "BOARD.json"
@@ -549,9 +584,17 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
     now = utc_now()
+    workdir = args.root
+    if args.worktree:
+        try:
+            workdir = ensure_worktree(args.root, args.task)
+        except RuntimeError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+
     if prov == "codex":
         sandbox = "read-only" if args.read_only else "workspace-write"
-        cmd = ["codex", "exec", "-m", model, "-s", sandbox]
+        cmd = ["codex", "exec", "-m", model, "-s", sandbox, "-C", str(workdir)]
         if output_path:
             cmd.extend(["-o", str(output_path)])
         cmd.append("-")
@@ -560,7 +603,7 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
             input=prompt_text,
             capture_output=True,
             text=True,
-            cwd=str(args.root),
+            cwd=str(workdir),
             check=False,
         )
         combined = f"{proc.stdout}\n{proc.stderr}"
@@ -627,15 +670,13 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         return EXIT_OK
 
     # commandcode path
-    cmd = ["commandcode", "-p", prompt_text, "-m", model, "--output-format", "json"]
-    if args.read_only:
-        cmd.extend(["--permission-mode", "plan"])
+    cmd = build_commandcode_cmd(prompt_text, model, args.read_only)
     proc = subprocess.run(
         cmd,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        cwd=str(args.root),
+        cwd=str(workdir),
         check=False,
     )
     combined = f"{proc.stdout}\n{proc.stderr}"
@@ -767,6 +808,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dispatch.add_argument("--prompt-file", required=True)
     p_dispatch.add_argument("--model", default=None)
     p_dispatch.add_argument("--read-only", action="store_true")
+    p_dispatch.add_argument("--worktree", action="store_true", help="Run inside isolated git worktree .lab/worktrees/<task>.")
     p_dispatch.add_argument("--output", default=None)
     p_dispatch.add_argument("--override-budget", action="store_true")
     p_dispatch.set_defaults(func=cmd_dispatch)

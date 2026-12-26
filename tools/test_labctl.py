@@ -300,6 +300,20 @@ class LabctlInvariantTests(unittest.TestCase):
         code, _ = labctl.evaluate_policy(board, budget, "T-ML-TRAIN", "colab")
         self.assertEqual(code, labctl.EXIT_OK)
 
+    def test_7_worktree_path_and_commandcode_flags(self) -> None:
+        wt = labctl.worktree_path_for(self.root, "P1-MICROINDEX")
+        self.assertEqual(wt, self.root / ".lab" / "worktrees" / "P1-MICROINDEX")
+
+        ro_cmd = labctl.build_commandcode_cmd("hi", "deepseek/deepseek-v4.1-flash", True)
+        self.assertIn("--permission-mode", ro_cmd)
+        self.assertIn("plan", ro_cmd)
+        self.assertNotIn("yolo", ro_cmd)
+
+        rw_cmd = labctl.build_commandcode_cmd("hi", "deepseek/deepseek-v4.1-flash", False)
+        self.assertIn("-t", rw_cmd)
+        self.assertIn("--permission-mode", rw_cmd)
+        self.assertIn("yolo", rw_cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

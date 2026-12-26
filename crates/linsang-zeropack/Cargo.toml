@@ -5,6 +5,12 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Zero-copy 64-byte-aligned .lnsg cartridge header and mount definitions for Linsang."
+description = "Zero-copy 64-byte-aligned .lnsg cartridge header, writer, mmap reader, and immutable store for Linsang."
 
 [dependencies]
+blake3 = { workspace = true }
+memmap2 = { workspace = true }
+zstd = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

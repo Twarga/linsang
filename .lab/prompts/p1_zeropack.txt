@@ -1,0 +1,33 @@
+Implement the full `crates/linsang-zeropack` crate per `docs/LNSG-SPEC.md` (v1.0-rc2) and `AGENTS.md`.
+
+STRICT CONSTRAINTS:
+- Only use `std` and dependencies already declared in `crates/linsang-zeropack/Cargo.toml` (`blake3`, `memmap2`, `zstd`, `serde`, `serde_json`, `thiserror`). Do NOT add any new crates.
+- Explicitly 64-bit target (`size_of::<usize>() == 8`).
+- Explicit little-endian wire encoding/decoding (`to_le_bytes` / `from_le_bytes`) for BOTH `ZeroPackHeader` (128 bytes) and `SectionEntry` (64 bytes). ZERO `#[repr(C)]` pointer casts over raw/mmap bytes.
+- Never include absolute local home paths, emails, or secrets in code or tests.
+
+DELIVERABLES inside `crates/linsang-zeropack`:
+1. `SectionType` (`0x0001..=0x000B`), `Compression` (`Raw = 0`, `Zstd = 1`), `SectionEntry` (64-byte LE codec), and `ModuleKind` required-section matrix matching `docs/LNSG-SPEC.md` §3-§5.
+2. `ZeroPackWriter` writing 64-byte-aligned `.lnsg` files with trailing zero padding, per-section `section_blake3` (over stored bytes), canonical `header_dir_blake3` (`BLAKE3(header[0..24] || header[56..128] || directory[128..dir_end])`), and optional Zstd compression (`level`, checking hard limits).
+3. `ZeroPackPack` backed by `Arc<Mmap>` (whole-file map from offset 0) enforcing ALL 9 mandatory mount invariants from `docs/LNSG-SPEC.md` §8:
+   - checked arithmetic for `dir_end = 128 + section_count * 64` and `offset + stored_size`
+   - `128 <= actual_len == total_size <= isize::MAX as u64`, `total_size % 64 == 0`
+   - `flags == 0`, `reserved == [0; 40]`, `section_count <= 1024`
+   - `offset >= dir_end`, `offset % 64 == 0`, no overlapping sections, no duplicate singleton sections
+   - valid `compression` (`0` or `1`), valid `ModuleKind` required sections, `logical_size == stored_size` for raw
+   - `header_dir_blake3` verification at mount time
+   - explicit raw borrowed slice path vs. bounded Zstd decode path (`MAX_DECOMPRESSED_SECTION = 256 MiB`, `MAX_COMPRESSION_RATIO = 64`, `MAX_ZSTD_WINDOW_LOG = 27`).
+   - Also expose `verify_all_sections(&self)` for full install-time / explicit `linsang verify` checks.
+4. `ImmutablePackStore`:
+   - `install(&self, src_path: &Path, pack_id: &str) -> Result<InstalledPack, ZeroPackError>` performing full header + directory + all-section BLAKE3 verification, writing atomically into `<store>/packs/<pack_id>/<header_dir_blake3_hex>/pack.lnsg`, updating an active-generation pointer file atomically (Windows-safe: never overwrites an active mapped file in place), and materializing verified read-only `lora.gguf` inside that immutable generation dir when `SectionType::LoraGguf` is present.
+   - `open_active(&self, pack_id: &str) -> Result<ZeroPackPack, ZeroPackError>`.
+5. Minimal CLI binary `crates/linsang-zeropack/src/bin/linsang-pack.rs` supporting `inspect <pack.lnsg>`, `verify <pack.lnsg>`, and `pack --kind <skill|knowledge|sense|turbo|judge|language|bridge|tone> --out <out.lnsg> --section <type>:<raw|zstd>:<file> [...]` using `std::env::args` (zero extra crates).
+6. Comprehensive tests covering:
+   - Round-trip for all 8 `ModuleKind`s (both raw and Zstd sections)
+   - Corrupt header byte caught by `header_dir_blake3`
+   - Corrupt payload byte caught by `verify_all_sections` / `install`
+   - Truncated file, unaligned file/offset, overlapping sections, duplicate singleton section, impossible directory size, invalid compression, ratio-cap rejection
+   - `ImmutablePackStore` install + upgrade generation swap (keeping old `Arc<Mmap>` valid!) + `lora.gguf` extraction.
+
+VERIFICATION:
+Run `cargo test -p linsang-zeropack --offline` and `cargo clippy -p linsang-zeropack --all-targets --offline -- -D warnings`. Fix every warning/error before finishing. Output a concise summary of files changed and exact test results.
