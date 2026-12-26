@@ -1,0 +1,26 @@
+Perform a strict, adversarial READ-ONLY code audit of two Phase 1 Rust crates inside this repository's worktrees (do NOT edit any files):
+
+1. `linsang-microindex`:
+   - `.lab/worktrees/P1-MICROINDEX/crates/linsang-microindex/src/bm25.rs`
+   - `.lab/worktrees/P1-MICROINDEX/crates/linsang-microindex/src/lib.rs`
+   - `.lab/worktrees/P1-MICROINDEX/crates/linsang-microindex/src/binsig.rs`
+   - `.lab/worktrees/P1-MICROINDEX/crates/linsang-microindex/examples/bench_recall.rs`
+
+2. `linsang-purescrape`:
+   - `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/arena.rs`
+   - `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/entity.rs`
+   - `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/extract.rs`
+   - `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/evidence.rs`
+   - `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/lib.rs`
+
+Check specifically for:
+- Untrusted-input panics, integer overflow, or OOM pre-allocation bombs in binary decoding (`bm25.rs`, `lib.rs`) or HTML parsing (`extract.rs`, `entity.rs`).
+- Portability / explicit 64-bit little-endian wire format compliance (zero `#[repr(C)]` casts).
+- Fixed 256 KB zero-reallocation arena guarantees (`arena.rs`, `extract.rs`).
+- Strict `<= 450` proxy token cap and `<= 3` evidence card cap.
+- Real bugs vs minor nits (only `REJECT` on genuine bugs, panics, security/OOM flaws, or violated invariants).
+
+Be concise and cite exact `file:line` for every finding. End your response with these EXACT two lines:
+VERDICT_MICROINDEX: PASS
+VERDICT_PURESCRAPE: PASS
+(Replace `PASS` with `REJECT` for either crate that has genuine blocking defects, listing concrete `file:line` blockers right above the verdict lines.)
