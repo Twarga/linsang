@@ -314,6 +314,38 @@ class LabctlInvariantTests(unittest.TestCase):
         self.assertIn("--permission-mode", rw_cmd)
         self.assertIn("yolo", rw_cmd)
 
+    def test_8_commandcode_cooldown(self) -> None:
+        board = labctl.read_json(self.lab_dir / "BOARD.json", {})
+        budget = labctl.default_budget()
+        now = dt.datetime(2026, 12, 26, 23, 0, 0, tzinfo=dt.timezone.utc)
+
+        budget["commandcode"]["cooling_until_iso"] = labctl.iso_format(
+            now + dt.timedelta(minutes=15)
+        )
+        code, msg = labctl.evaluate_policy(
+            board,
+            budget,
+            "T-UI",
+            "commandcode",
+            model="deepseek/deepseek-v4.1-flash",
+            now=now,
+        )
+        self.assertEqual(code, labctl.EXIT_COOLDOWN)
+        self.assertIn("COOLDOWN", msg)
+
+        budget["commandcode"]["cooling_until_iso"] = labctl.iso_format(
+            now - dt.timedelta(minutes=1)
+        )
+        code, _ = labctl.evaluate_policy(
+            board,
+            budget,
+            "T-UI",
+            "commandcode",
+            model="deepseek/deepseek-v4.1-flash",
+            now=now,
+        )
+        self.assertEqual(code, labctl.EXIT_OK)
+
 
 if __name__ == "__main__":
     unittest.main()

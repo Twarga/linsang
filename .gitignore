@@ -10,3 +10,4 @@ node_modules/
 .env
 .lab/tmp/
 .lab/worktrees/
+.commandcode/

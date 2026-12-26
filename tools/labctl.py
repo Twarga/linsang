@@ -38,6 +38,7 @@ COMMANDCODE_MODEL_WHITELIST = frozenset({"deepseek/deepseek-v4.1-flash"})
 COMMANDCODE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 COMMANDCODE_CREDIT_LIMIT_USD = 10.00
 COMMANDCODE_SOFT_CAP_USD = 7.50
+COMMANDCODE_COOLDOWN_SECONDS = 30 * 60
 
 CODEX_DEFAULT_MODEL = "gpt-6.3-astra"
 CODEX_MAX_CALLS_PER_5H = 3
@@ -105,6 +106,7 @@ def default_budget() -> dict[str, Any]:
             "spent_usd": 0.0,
             "calls": 0,
             "allowed_models": sorted(COMMANDCODE_MODEL_WHITELIST),
+            "cooling_until_iso": None,
         },
         "codex": {
             "plan": "ChatGPT Plus ($20/mo)",
@@ -265,6 +267,15 @@ def evaluate_policy(
                 ),
             )
         cc_budget = budget.get("commandcode", {})
+        cc_cooling = parse_iso(cc_budget.get("cooling_until_iso"))
+        if cc_cooling is not None and cc_cooling > now:
+            return (
+                EXIT_COOLDOWN,
+                (
+                    f"COOLDOWN: commandcode is paused until {iso_format(cc_cooling)} "
+                    "(respecting rate-limit window; no retry)."
+                ),
+            )
         spent = float(cc_budget.get("spent_usd", 0.0))
         soft_cap = float(cc_budget.get("soft_cap_usd", COMMANDCODE_SOFT_CAP_USD))
         if spent >= soft_cap and not override_budget:
@@ -426,6 +437,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         codex_state = f"COOLING until {iso_format(cooling_until)}"
     else:
         codex_state = "READY"
+    cc_cooling_until = parse_iso(cc.get("cooling_until_iso"))
+    if cc_cooling_until and cc_cooling_until > now:
+        cc_state = f"COOLING until {iso_format(cc_cooling_until)}"
+    else:
+        cc_state = "READY"
 
     tasks = board.get("tasks", [])
     counts: dict[str, int] = {}
@@ -444,7 +460,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         f"|  CC Whitelist : {', '.join(sorted(COMMANDCODE_MODEL_WHITELIST)):<48}|",
         "+------------------------------------------------------------------+",
         f"|  Colab CUs    : {float(cb.get('balance_cu', 0.0)):>7.2f} CU  (floor {float(cb.get('reserve_floor_cu', COLAB_MIN_RESERVE_CU)):.1f} CU, spent {float(cb.get('spent_cu', 0.0)):.2f}) |",
-        f"|  CommandCode  : ${float(cc.get('spent_usd', 0.0)):>6.4f} / ${float(cc.get('soft_cap_usd', COMMANDCODE_SOFT_CAP_USD)):.2f} soft cap ({int(cc.get('calls', 0))} calls)      |",
+        f"|  CommandCode  : ${float(cc.get('spent_usd', 0.0)):>6.4f} / ${float(cc.get('soft_cap_usd', COMMANDCODE_SOFT_CAP_USD)):.2f} soft cap ({int(cc.get('calls', 0))} calls) [{cc_state}]",
         f"|  Codex Astra  : {len(recent_codex)}/{int(cx.get('max_calls_per_5h', CODEX_MAX_CALLS_PER_5H))} calls (5h)  [{codex_state}]",
         f"|  tlab Server  : UNLIMITED ($0)                                   |",
         "+------------------------------------------------------------------+",
@@ -684,16 +700,26 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
     )
     combined = f"{proc.stdout}\n{proc.stderr}"
     if detect_rate_limit(combined) and proc.returncode != 0:
+        # Reload latest budget immediately before updating to avoid parallel-dispatch clobber.
+        budget = read_json(budget_path, default_budget())
+        cc = budget.setdefault("commandcode", default_budget()["commandcode"])
+        cooling_until = now + dt.timedelta(seconds=COMMANDCODE_COOLDOWN_SECONDS)
+        cc["cooling_until_iso"] = iso_format(cooling_until)
+        write_json(budget_path, budget)
         append_runlog(
             lab_dir,
             {
                 "event": "commandcode_rate_limited",
                 "task": args.task,
                 "model": model,
+                "cooling_until": cc["cooling_until_iso"],
                 "returncode": proc.returncode,
             },
         )
-        print("COOLDOWN: commandcode hit rate limit; stopping cleanly (no retry).", file=sys.stderr)
+        print(
+            f"COOLDOWN: commandcode hit rate limit; paused until {cc['cooling_until_iso']} (no retry).",
+            file=sys.stderr,
+        )
         return EXIT_COOLDOWN
 
     # Reload latest budget immediately before updating to avoid parallel-dispatch clobber.
