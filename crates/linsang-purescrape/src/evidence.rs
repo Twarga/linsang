@@ -39,6 +39,14 @@ pub struct EvidenceBundle {
     pub truncated_arena: bool,
 }
 
+impl EvidenceBundle {
+    /// Serialize this evidence bundle to pretty JSON.
+    pub fn to_json(&self) -> Result<String, crate::ScrapeError> {
+        serde_json::to_string_pretty(self)
+            .map_err(|e| crate::ScrapeError::Serialization(e.to_string()))
+    }
+}
+
 /// Documented whitespace/word-budget proxy for token counts.
 pub fn whitespace_word_count(text: &str) -> usize {
     text.split_whitespace().count()

@@ -25,6 +25,8 @@ pub use extract::{extract_html, ScrapedPage};
 pub enum ScrapeError {
     #[error("invalid configuration: {0}")]
     InvalidConfig(&'static str),
+    #[error("serialization error: {0}")]
+    Serialization(String),
 }
 
 /// Configuration for [`PureScrape`].
@@ -134,6 +136,7 @@ mod tests {
         assert_eq!(page.date.as_deref(), Some("2026-12-26"));
 
         let joined = page.blocks.join(" ");
+        assert_ne!(page.content_blake3, [0u8; 32]);
         assert!(joined.contains("one gigabyte of memory"));
         assert!(joined.contains("fixed arena"));
         for banned in [
@@ -228,6 +231,9 @@ mod tests {
             bundle.cards.iter().map(|c| c.token_count).sum::<usize>()
         );
         assert!(bundle.cards[0].snippet.contains("topic5word12"));
+        let json = bundle.to_json().expect("serialize bundle");
+        let decoded: EvidenceBundle = serde_json::from_str(&json).expect("deserialize bundle");
+        assert_eq!(decoded, bundle);
     }
 
     #[test]

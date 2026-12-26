@@ -11,6 +11,7 @@ pub struct ScrapedPage {
     pub title: Option<String>,
     pub date: Option<String>,
     pub blocks: Vec<String>,
+    pub content_blake3: [u8; 32],
     pub arena_bytes_used: usize,
     pub truncated: bool,
 }
@@ -559,15 +560,24 @@ pub fn extract_html(html: &[u8], arena: &mut ArenaScratch) -> ScrapedPage {
     block.flush(arena, &mut block_ranges);
     let arena_bytes_used = arena.len();
     let truncated = arena.was_truncated();
-    let blocks = block_ranges
+    let blocks: Vec<String> = block_ranges
         .into_iter()
         .map(|(s, e)| arena.slice(s..e).to_string())
         .collect();
+    let mut hasher = blake3::Hasher::new();
+    for (idx, block) in blocks.iter().enumerate() {
+        if idx > 0 {
+            hasher.update(b"\n");
+        }
+        hasher.update(block.as_bytes());
+    }
+    let content_blake3 = *hasher.finalize().as_bytes();
 
     ScrapedPage {
         title,
         date,
         blocks,
+        content_blake3,
         arena_bytes_used,
         truncated,
     }
