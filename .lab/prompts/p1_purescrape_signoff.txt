@@ -1,0 +1,7 @@
+Perform a fast, concise READ-ONLY sign-off check of Blocker #3 in `linsang-purescrape` (do NOT edit any files). Inspect ONLY:
+- `InlineText::copy_raw_attr_lossy` (around lines 175–235) in `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/extract.rs`
+- `handles_whitespace_only_date_attributes_without_panicking` in `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/lib.rs`
+
+Confirm Blocker #3 (inverted `start..end` panic on whitespace-only date attributes) is completely fixed and no remaining panic exists inside `InlineText`. Output 2–4 concise lines and end with this EXACT line:
+VERDICT_PURESCRAPE: PASS
+(Or `VERDICT_PURESCRAPE: REJECT` with exact `file:line` blocker right above it.)

@@ -9,8 +9,8 @@
     "plan": "Go ($1/mo -> $10 credit)",
     "credit_limit_usd": 10.0,
     "soft_cap_usd": 7.5,
-    "spent_usd": 0.08285,
-    "calls": 1,
+    "spent_usd": 0.11932,
+    "calls": 3,
     "allowed_models": [
       "deepseek/deepseek-v4.1-flash"
     ]

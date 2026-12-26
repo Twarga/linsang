@@ -59,13 +59,13 @@
       "phase": 1,
       "title": "Build PureScrape 256 KB arena HTML-to-evidence cleaner",
       "category": "rust_core",
-      "status": "in_progress",
+      "status": "done",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "Zero heap growth inside hot loop, strips boilerplate, emits <= 450-token evidence cards",
-      "attempts": 1,
+      "attempts": 3,
       "best_score": null,
-      "notes": "Attempt 1 rejected by DeepSeek: O(n^2) find(';') CPU DoS on &-flood and in-loop heap allocs in is_cookie_text/skip_stack/block_ranges."
+      "notes": "9/9 tests, 0 clippy warnings; O(1) bounded entity scan, zero in-loop heap allocs, whitespace-date panic fixed; DeepSeek cross-family sign-off PASS."
     },
     {
       "id": "P1-DELTALOCK-SITEFORGE",
