@@ -75,10 +75,8 @@ fn feature_mask(term: &str) -> BinarySignature {
     let hash = blake3::hash(term.as_bytes());
     let bytes = hash.as_bytes();
     let mut mask = [0u64; BINSIG_WORDS];
-    for (word, chunk) in mask.iter_mut().zip(bytes.chunks_exact(8)) {
-        *word = u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for (word, chunk) in mask.iter_mut().zip(bytes.as_chunks::<8>().0) {
+        *word = u64::from_le_bytes(*chunk);
     }
     mask
 }
@@ -247,7 +245,7 @@ impl BinarySigIndex {
             ));
         }
         let mut signatures = Vec::with_capacity(doc_count);
-        for raw in bytes.chunks_exact(BINSIG_BITS / 8) {
+        for raw in bytes.as_chunks::<{ BINSIG_BITS / 8 }>().0 {
             let mut signature = [0u64; BINSIG_WORDS];
             for (word_index, word) in signature.iter_mut().enumerate() {
                 let start = word_index * 8;
