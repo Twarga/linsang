@@ -1,19 +1,20 @@
-Create the new Rust crate `crates/linsang-microindex` (and add `"crates/linsang-microindex"` to root `Cargo.toml` `members`) implementing Astra-hardened BM25-first passage retrieval per `docs/ARCHITECTURE.md` §4.6 and `AGENTS.md`.
+Implement `crates/linsang-microindex` (already registered in root `Cargo.toml` — do NOT modify root `Cargo.toml`, `Cargo.lock`, or any other crate) per `docs/ARCHITECTURE.md` §4.6 and `AGENTS.md`.
 
 STRICT CONSTRAINTS:
-- Only use `std` and workspace dependencies already in root `Cargo.toml` (`blake3`, `serde`, `serde_json`, `thiserror`). Do NOT add any new crates.
+- Only edit files inside `crates/linsang-microindex/`.
+- Only use `std` and dependencies already declared in `crates/linsang-microindex/Cargo.toml` (`blake3`, `serde`, `serde_json`, `thiserror`). Do NOT add any new crates.
 - Explicitly 64-bit little-endian wire format (`to_le_bytes` / `from_le_bytes`) for binary index save/load — zero `#[repr(C)]` pointer casts.
 - Never include absolute local home paths, emails, or secrets in code or tests.
 
-DELIVERABLES:
-1. `crates/linsang-microindex/Cargo.toml` & modular `src/`:
+DELIVERABLES inside `crates/linsang-microindex`:
+1. Modular `src/`:
    - `chunk.rs`: Passage chunker storing `Passage { passage_id, article_id, section_title, text, token_count }` with deterministic provenance and bounded chunk size.
    - `analyze.rs`: Fast pure-Rust ASCII/UTF-8 lowercase tokenizer + lightweight suffix stemmer + stopword list + stable `analyzer_fingerprint: [u8; 32]` (BLAKE3 over analyzer version + rules).
    - `bm25.rs`: Pure-Rust BM25 inverted index (`k1 = 1.2`, `b = 0.75`) with IDF weighting, compact little-endian binary save/load codec (with magic, version, analyzer fingerprint, checked bounds), and `search_bm25(&self, query, top_k)`.
    - `binsig.rs`: Optional gated 256-bit (32-byte, `[u64; 4]`) 1-bit binary signature index using deterministic IDF-weighted signed feature hashing + hardware `(a ^ b).count_ones()` Hamming scan + Reciprocal Rank Fusion (`RRF`, `k = 60`), gated strictly behind `enable_binary_branch: bool` (default `false`, BM25-first!).
    - `evidence.rs`: Evidence packet builder packing top passages with `[SRC-n | article_id / section_title]` citations capped strictly to `<= 450` tokens (whitespace/word-budget proxy documented clearly).
    - `lib.rs`: Public API `MicroIndex`, `MicroIndexConfig`, `SearchMode` (`Bm25Only`, `Bm25PlusBinaryRrf`), `SearchHit`, `EvidencePacket`, `MicroIndexError`.
-2. Comprehensive unit tests + a benchmark test/example (`examples/bench_recall.rs` or `#[test]`) running on a deterministic synthetic corpus of 10,000 passages comparing **BM25-only** vs **BM25 + 1-bit Binary RRF** on:
+2. Comprehensive unit tests + benchmark example `examples/bench_recall.rs` running on a deterministic synthetic corpus of 10,000 passages comparing **BM25-only** vs **BM25 + 1-bit Binary RRF** on:
    - `Recall@20`
    - `MRR`
    - `p95` query latency in microseconds
@@ -21,4 +22,4 @@ DELIVERABLES:
    - Plus tests for save/load round-trip, corrupt/truncated binary file rejection, analyzer fingerprint mismatch rejection, and `<= 450`-token evidence cap.
 
 VERIFICATION:
-Run `cargo test -p linsang-microindex --offline`, `cargo run -p linsang-microindex --example bench_recall --release --offline` (if example provided), and `cargo clippy -p linsang-microindex --all-targets --offline -- -D warnings`. Fix every warning/error before finishing. Output a concise summary of files changed, exact test results, and the BM25 vs BM25+1-bit benchmark table.
+Run `cargo test -p linsang-microindex --offline`, `cargo run -p linsang-microindex --example bench_recall --release --offline`, and `cargo clippy -p linsang-microindex --all-targets --offline -- -D warnings`. Fix every warning/error before finishing. Output a concise summary of files changed, exact test results, and the BM25 vs BM25+1-bit benchmark table.

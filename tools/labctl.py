@@ -607,6 +607,8 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
             check=False,
         )
         combined = f"{proc.stdout}\n{proc.stderr}"
+        # Reload latest budget immediately before updating to avoid parallel-dispatch clobber.
+        budget = read_json(budget_path, default_budget())
         cx = budget.setdefault("codex", default_budget()["codex"])
         recent = [iso_format(t) for t in prune_codex_timestamps(cx.get("call_timestamps_iso", []), now)]
         recent.append(iso_format(now))
@@ -651,6 +653,7 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         if output_path and not output_path.exists() and proc.stdout.strip():
             output_path.write_text(proc.stdout, encoding="utf-8")
 
+        board = read_json(board_path, default_board())
         task = find_task(board, args.task)
         if task and task.get("status") == "pending":
             task["status"] = "in_progress"
@@ -693,6 +696,8 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         print("COOLDOWN: commandcode hit rate limit; stopping cleanly (no retry).", file=sys.stderr)
         return EXIT_COOLDOWN
 
+    # Reload latest budget immediately before updating to avoid parallel-dispatch clobber.
+    budget = read_json(budget_path, default_budget())
     est_cost = estimate_commandcode_cost(proc.stdout)
     cc = budget.setdefault("commandcode", default_budget()["commandcode"])
     cc["calls"] = int(cc.get("calls", 0)) + 1

@@ -1,0 +1,25 @@
+Implement `crates/linsang-purescrape` (already registered in root `Cargo.toml` — do NOT modify root `Cargo.toml`, `Cargo.lock`, or any other crate) per `docs/ARCHITECTURE.md` §4.7 and `AGENTS.md`.
+
+STRICT CONSTRAINTS:
+- Only edit files inside `crates/linsang-purescrape/`.
+- Only use `std` and dependencies already declared in `crates/linsang-purescrape/Cargo.toml` (`blake3`, `serde`, `serde_json`, `thiserror`). Do NOT add any new crates.
+- Zero per-node heap growth in the extraction hot loop: reuse a fixed 256 KB bump/scratch arena (`ArenaScratch`, `ARENA_CAPACITY = 256 * 1024`).
+- Never include absolute local home paths, emails, or secrets in code or tests.
+
+DELIVERABLES inside `crates/linsang-purescrape`:
+1. Modular `src/`:
+   - `arena.rs`: Reusable fixed-capacity 256 KB scratch buffer (`ArenaScratch`) supporting `reset()`, bounded push/truncation without silent reallocation, and peak-usage telemetry (`high_water_bytes()`).
+   - `entity.rs`: Pure-Rust HTML entity decoder supporting named entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;`, `&mdash;`, `&ndash;`, `&hellip;`) and decimal/hex numeric entities (`&#39;`, `&#x27;`), rejecting invalid/surrogate code points cleanly.
+   - `extract.rs`: Streaming byte-level HTML cleaner that strips `<script>`, `<style>`, `<noscript>`, `<svg>`, `<nav>`, `<footer>`, `<aside>`, `<header>`, HTML comments, cookie/consent banners (heuristic class/id/text filter), and low text-to-link density boilerplate blocks; extracts `<title>`, optional published date meta tag (`article:published_time` / `<time datetime>`), and clean paragraph blocks with whitespace collapsed. Handles malformed/truncated tags and invalid UTF-8 cleanly via lossy conversion without panicking.
+   - `evidence.rs`: Splits clean blocks into candidate passages, ranks passages against an optional query using lightweight BM25 / term-overlap scoring, and emits up to `3` compact `EvidenceCard { title, url, date, snippet, token_count }` capped strictly at `<= 450` tokens total (word/whitespace proxy documented clearly).
+   - `lib.rs`: Public API `PureScrape`, `ScrapeConfig`, `ScrapedPage`, `EvidenceCard`, `EvidenceBundle`, `ScrapeError`, `ArenaScratch`, `ARENA_CAPACITY`, `MAX_EVIDENCE_CARDS`, `MAX_EVIDENCE_TOKENS`.
+2. Comprehensive unit tests covering:
+   - Messy real-world HTML with nested `<script>`, `<style>`, `<svg>`, `<nav>`, `<footer>`, `<aside>`, comments, and cookie banner
+   - Named, decimal, and hex HTML entities (plus invalid/huge numeric entity safety)
+   - Low text-to-link density boilerplate stripping (keeps main article prose, drops link farms)
+   - Malformed/unclosed tags and truncated/non-UTF-8 byte slices (zero panics)
+   - Strict `<= 3` cards and `<= 450` total token cap
+   - Reusing ONE `ArenaScratch` across 100 consecutive pages verifying capacity stays fixed at `256 KB` (zero reallocation!) and outputs remain deterministic.
+
+VERIFICATION:
+Run `cargo test -p linsang-purescrape --offline` and `cargo clippy -p linsang-purescrape --all-targets --offline -- -D warnings`. Fix every warning/error before finishing. Output a concise summary of files changed and exact test results.

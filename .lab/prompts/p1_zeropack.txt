@@ -1,6 +1,7 @@
 Implement the full `crates/linsang-zeropack` crate per `docs/LNSG-SPEC.md` (v1.0-rc2) and `AGENTS.md`.
 
 STRICT CONSTRAINTS:
+- Only edit files inside `crates/linsang-zeropack/`. Do NOT modify root `Cargo.toml`, `Cargo.lock`, or any other crate.
 - Only use `std` and dependencies already declared in `crates/linsang-zeropack/Cargo.toml` (`blake3`, `memmap2`, `zstd`, `serde`, `serde_json`, `thiserror`). Do NOT add any new crates.
 - Explicitly 64-bit target (`size_of::<usize>() == 8`).
 - Explicit little-endian wire encoding/decoding (`to_le_bytes` / `from_le_bytes`) for BOTH `ZeroPackHeader` (128 bytes) and `SectionEntry` (64 bytes). ZERO `#[repr(C)]` pointer casts over raw/mmap bytes.
