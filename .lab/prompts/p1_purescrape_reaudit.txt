@@ -1,0 +1,15 @@
+Perform a concise, adversarial READ-ONLY re-audit of `linsang-purescrape` after both attempt-1 blocking defects were fixed. Inspect ONLY these 4 files (do NOT edit any files):
+
+- `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/entity.rs`
+- `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/arena.rs`
+- `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/extract.rs`
+- `.lab/worktrees/P1-PURESCRAPE/crates/linsang-purescrape/src/lib.rs`
+
+Verify specifically:
+1. Blocker #1 fixed: ALL entity decoding paths scan at most `MAX_ENTITY_BODY + 1` bytes via `find_bounded_entity` (zero unbounded `find(';')`) and the 512 KB `&`-flood test guarantees linear-time safety.
+2. Blocker #2 fixed: ZERO heap allocations inside the HTML parsing loop (`is_cookie_text` uses zero-alloc `contains_ci`, `SkipStack` is a fixed inline array with `overflow_depth`, block ranges live in fixed pre-allocated `ArenaScratch` slots, and `title`/`date` use fixed inline stack buffers).
+3. No new panics, integer overflows, UTF-8 boundary bugs, or regressions introduced.
+
+Keep the response concise with exact `file:line` citations, and end with this EXACT line:
+VERDICT_PURESCRAPE: PASS
+(Or `VERDICT_PURESCRAPE: REJECT` with concrete `file:line` blockers right above it.)
