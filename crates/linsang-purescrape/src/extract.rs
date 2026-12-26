@@ -209,10 +209,11 @@ impl<const N: usize> InlineText<N> {
         if let Ok(s) = std::str::from_utf8(&self.buf[..self.len]) {
             let start = s.len() - s.trim_start().len();
             let end = s.trim_end().len();
-            if start > 0 || end < self.len {
-                let new_len = end.saturating_sub(start);
+            if start >= end {
+                self.len = 0;
+            } else if start > 0 || end < self.len {
                 self.buf.copy_within(start..end, 0);
-                self.len = new_len;
+                self.len = end - start;
             }
         }
     }

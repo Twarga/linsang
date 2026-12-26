@@ -296,4 +296,21 @@ mod tests {
             vec!["Surviving article paragraph after deep boilerplate."]
         );
     }
+
+    #[test]
+    fn handles_whitespace_only_date_attributes_without_panicking() {
+        let mut scraper = PureScrape::default();
+
+        let empty_dates = br#"<html><head><meta property="date" content="   "></head>
+            <body><time datetime="  	 ">x</time><p>Clean body prose.</p></body></html>"#;
+        let page1 = scraper.scrape_bytes(empty_dates);
+        assert_eq!(page1.date, None);
+        assert_eq!(page1.blocks, vec!["x", "Clean body prose."]);
+
+        let fallback_date = br#"<html><head><meta property="date" content="   "></head>
+            <body><time datetime=" 2026-12-26 ">Dec</time><p>Body.</p></body></html>"#;
+        let page2 = scraper.scrape_bytes(fallback_date);
+        assert_eq!(page2.date.as_deref(), Some("2026-12-26"));
+        assert_eq!(page2.blocks, vec!["Dec", "Body."]);
+    }
 }
