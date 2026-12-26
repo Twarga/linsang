@@ -1,0 +1,15 @@
+[package]
+name = "linsang-siteforge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "18 responsive unslop-crafted HTML/CSS blocks, deterministic SiteVerifier, and DeltaLock-backed site compiler for Linsang."
+
+[dependencies]
+linsang-deltalock = { path = "../linsang-deltalock" }
+blake3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
