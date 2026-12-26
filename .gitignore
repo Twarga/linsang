@@ -1,0 +1,11 @@
+target/
+*.gguf
+*.lnsg
+*.lnsg-*
+*.bin
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.env
+.lab/tmp/

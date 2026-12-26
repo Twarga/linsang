@@ -1,0 +1,31 @@
+{
+  "colab": {
+    "balance_cu": 285.08,
+    "last_checked_iso": "2026-12-26T22:47:16.622994Z",
+    "reserve_floor_cu": 50.0,
+    "spent_cu": 0.0
+  },
+  "commandcode": {
+    "plan": "Go ($1/mo -> $10 credit)",
+    "credit_limit_usd": 10.0,
+    "soft_cap_usd": 7.5,
+    "spent_usd": 0.0,
+    "calls": 0,
+    "allowed_models": [
+      "deepseek/deepseek-v4.1-flash"
+    ]
+  },
+  "codex": {
+    "plan": "ChatGPT Plus ($20/mo)",
+    "default_model": "gpt-6.3-astra",
+    "max_calls_per_5h": 3,
+    "call_timestamps_iso": [
+      "2026-12-26T22:47:29.195858Z"
+    ],
+    "cooling_until_iso": null
+  },
+  "antigravity": {
+    "mode": "Orchestrator (Gemini Neon + Gemini Helium)",
+    "notes": "CTO, architecture, SVG logo, unslop audits, tlab/colab orchestration."
+  }
+}
