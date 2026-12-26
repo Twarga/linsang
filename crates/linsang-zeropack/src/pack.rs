@@ -169,8 +169,10 @@ impl ZeroPackPack {
         }
         let mut entries = Vec::new();
         let mut ranges = Vec::new();
-        for record in directory.chunks_exact(64) {
-            let entry = SectionEntry::from_le_bytes(record.try_into().unwrap())?;
+        let (records, remainder) = directory.as_chunks::<64>();
+        debug_assert!(remainder.is_empty());
+        for record in records {
+            let entry = SectionEntry::from_le_bytes(record)?;
             let end = entry.end()?;
             if entry.offset < dir_end || !entry.offset.is_multiple_of(64) || end > header.total_size
             {

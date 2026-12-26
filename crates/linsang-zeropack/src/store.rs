@@ -47,6 +47,8 @@ impl Drop for Staging {
             let path = self.0.join(name);
             if let Ok(meta) = path.metadata() {
                 let mut permissions = meta.permissions();
+                // Windows-only: clear read-only attribute on private staging files before cleanup.
+                #[allow(clippy::permissions_set_readonly_false)]
                 permissions.set_readonly(false);
                 let _ = fs::set_permissions(path, permissions);
             }
