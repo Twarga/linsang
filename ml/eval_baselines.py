@@ -329,7 +329,11 @@ def score_humanpulse(texts: list[str], ckpt_dir: Path, device: torch.device) -> 
         tok.pad_token = tok.eos_token
     clf = AutoModelForSequenceClassification.from_pretrained(ckpt_dir).to(device)
     clf.eval()
-    amp_dtype = torch.bfloat16 if (device.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if (device.type == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+        else torch.float16
+    )
     probs = []
     for start in range(0, len(texts), 32):
         batch = texts[start : start + 32]
@@ -356,7 +360,11 @@ def main() -> None:
     t0 = time.time()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_dtype = torch.bfloat16 if (device.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
+    model_dtype = (
+        torch.bfloat16
+        if (device.type == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+        else torch.float16
+    )
     gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
     RUN_META["dtype"] = str(model_dtype)
     RUN_META["gpu"] = gpu_name
