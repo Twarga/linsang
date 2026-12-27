@@ -11,3 +11,5 @@ node_modules/
 .lab/tmp/
 .lab/worktrees/
 .commandcode/
+dist/
+apps/studio/src-tauri/gen/

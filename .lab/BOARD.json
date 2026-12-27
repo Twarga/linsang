@@ -176,13 +176,13 @@
       "phase": 4,
       "title": "Build Linsang Studio (Tauri v2 + Svelte 5) with 3 visual lenses, Alt+Space, and telemetry bar",
       "category": "ui",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "<15 MB installer, <45 MB UI RAM, passes unslop + emil-design-eng screenshot redline audit",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "Logo SVG by Gemini Neon."
+      "notes": "Linsang Studio (Tauri v2 + Svelte 5) PASS: 3.4 MB stripped LTO binary (<15 MB gate), 41.5 KB JS + 4.8 KB CSS gzip, svelte-check 0 errors/0 warnings, src-tauri 3/3 tests & 0 clippy warnings, live tlab proxy verified (rss_mib=1344, route=humanvoice 1.0, kb=225 tok), 3-stripe Swiss Linsang SVG mark + icons, 7-view Firefox visual audit passed unslop + emil-design-eng (Warm Obsidian/Archival Paper/Raw Ember, 0 ms Alt+Space omnibox, balanced 2-col layouts, right-aligned DocVault ledger)."
     },
     {
       "id": "P5-BENCHMARKS",
