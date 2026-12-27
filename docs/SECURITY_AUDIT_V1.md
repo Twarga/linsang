@@ -44,4 +44,14 @@ Scalpel #3b (`gpt-6.3-astra`, `HEAD 8f14850`) verified **11/14 original findings
 
 ## Scalpel #3c Final Sign-Off
 
-*(Pending `gpt-6.3-astra` final verification — results will be appended upon completion.)*
+**Audited Revision:** `a6f8a18` (`gpt-6.3-astra`, strictly read-only)  
+**Final Counts:** `CRITICAL=0, HIGH=0, MEDIUM=0, LOW=3`  
+**Verdict:** **`PASS`**
+
+All 14 original Scalpel #3 findings and all 6 Scalpel #3b residual items are **RESOLVED** (source-verified by Astra; `cargo test --workspace --offline`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, Studio `src-tauri` tests/clippy, `svelte-check`, `vite build`, Python `14/14` tests incl. `3/3` under `python3 -O`, gauntlet verification, and live `tlab` `v1.0.0` smoke test passed at `1,252 MiB` idle / `1,313 MiB` peak RSS with `Host: evil.example:11449` returning HTTP `400`).
+
+### Non-Blocking `LOW` Notes Deferred Post-v1.0
+
+1. `ml/train_lora_lens.py:462-470,728-730`: `dpo_source_counts` is tallied before overlength filtering (should recount encoded pairs or label as sampled-source counts on next training pass).
+2. `ml/train_humanpulse_v2.py:493,524,531`: `eval_note` was added to committed `benchmarks/phase2/humanpulse_v2_metrics.json`; persist it inside the script before any future regeneration.
+3. `crates/linsang-daemon/src/server.rs:23,73-88`: if TCP `stream.local_addr()` fails, fail closed instead of passing `None` into the Unix-socket `Host` check branch.
