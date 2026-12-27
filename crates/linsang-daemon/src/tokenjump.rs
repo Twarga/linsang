@@ -116,12 +116,16 @@ impl Decoder {
         b: &mut dyn ModelBackend,
         schema: Option<&Value>,
         jump: bool,
+        max_tokens: usize,
         mut t: DecodeTelemetry,
         start: Instant,
     ) -> Result<Generation> {
         let mut matcher = schema.map(|s| self.matcher(s)).transpose()?;
         let mut ids = Vec::new();
         loop {
+            if ids.len() >= max_tokens {
+                break;
+            }
             if let Some(m) = matcher.as_ref() {
                 if let Some(e) = m.get_error() {
                     return Err(err(e));
@@ -227,6 +231,7 @@ pub fn decode_constrained(
         b,
         Some(schema),
         enable_tokenjump,
+        512,
         DecodeTelemetry {
             prompt_tokens,
             ..Default::default()
@@ -264,14 +269,14 @@ mod tests {
         let mut b = MockBackend::scripted("été".as_bytes());
         let d = Decoder::new(&b)?;
         assert_eq!(
-            d.decode(&mut b, None, false, Default::default(), Instant::now())?
+            d.decode(&mut b, None, false, 64, Default::default(), Instant::now())?
                 .text,
             "été"
         );
         b.memory_clear();
         b.capacity = 1;
         assert!(d
-            .decode(&mut b, None, false, Default::default(), Instant::now())
+            .decode(&mut b, None, false, 64, Default::default(), Instant::now())
             .is_err());
         Ok(())
     }

@@ -32,7 +32,7 @@ impl Args {
                 "shim" | "model" | "host" | "port" | "store" | "cache" | "socket"
                 | "route-probe" | "probe" | "docvault-lora" | "siteforge-lora"
                 | "humanvoice-lora" | "docvault-gauntlet" | "siteforge-gauntlet" | "n-docvault"
-                | "n-siteforge" | "out" => {
+                | "n-siteforge" | "out" | "ctx" | "id" | "pack" => {
                     let v = it
                         .next()
                         .filter(|v| !v.starts_with("--"))
@@ -64,8 +64,15 @@ fn run() -> Result<()> {
     let mut args = env::args().skip(1);
     let cmd = args
         .next()
-        .ok_or_else(|| err("expected serve, bench or probe-check"))?;
+        .ok_or_else(|| err("expected serve, bench, probe-check, install-pack or blake3"))?;
     let a = Args::parse(args)?;
+    if cmd == "blake3" {
+        let p = a.path("pack")?;
+        let mut h = blake3::Hasher::new();
+        h.update_reader(fs::File::open(p)?)?;
+        println!("{}", h.finalize().to_hex());
+        return Ok(());
+    }
     if cmd == "probe-check" {
         let data = fs::read(a.path("probe")?)?;
         let p = Probe::from_bytes(&data)?;
@@ -75,8 +82,22 @@ fn run() -> Result<()> {
         );
         return Ok(());
     }
+    if cmd == "install-pack" {
+        let store = a.get("store", "store");
+        let id = a
+            .values
+            .get("id")
+            .ok_or_else(|| err("missing --id"))?;
+        let pack = a.path("pack")?;
+        let installed = linsang_zeropack::ImmutablePackStore::new(store).install(pack, id)?;
+        println!(
+            "{}",
+            json!({"id":id,"generation":installed.generation,"has_lora":installed.lora_path.is_some()})
+        );
+        return Ok(());
+    }
     if cmd != "serve" && cmd != "bench" {
-        return Err(err("expected serve, bench or probe-check"));
+        return Err(err("expected serve, bench, probe-check or install-pack"));
     }
     let addr = std::net::SocketAddr::new(
         a.get("host", "127.0.0.1").parse().map_err(err)?,
@@ -84,6 +105,10 @@ fn run() -> Result<()> {
     );
     let allow = a.flags.contains("allow-non-loopback");
     server::check_bind(addr, allow)?;
+    let n_ctx: i32 = a.get("ctx", "4096").parse().map_err(err)?;
+    if n_ctx < 512 {
+        return Err(err("--ctx must be >= 512"));
+    }
     let mut profile = autogear::detect();
     let shim = libloading::library_filename("linsang_llama_shim");
     let shim = PathBuf::from(".").join(shim);
@@ -102,7 +127,7 @@ fn run() -> Result<()> {
         LlamaFfiBackend::load(
             shim,
             model,
-            8192,
+            n_ctx,
             profile.threads as i32,
             profile.n_gpu_layers,
         )?
@@ -113,7 +138,7 @@ fn run() -> Result<()> {
         Path::new(a.get("cache", "cache")),
         profile,
     )?;
-    if cmd == "bench" || a.values.contains_key("route-probe") {
+    if a.values.contains_key("route-probe") {
         engine.set_probe(a.path("route-probe")?)?
     }
     if cmd == "bench" {

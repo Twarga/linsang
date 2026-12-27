@@ -77,17 +77,24 @@ pub fn turn_prompt(s: &str) -> String {
 fn clean(s: &str) -> &str {
     s.trim().trim_start_matches("</think>").trim()
 }
+pub const DOCVAULT_SYSTEM: &str = "You extract documents into strict JSON ONLY (no markdown, no prose, no duplicate keys). Use exact integer cents (*_cents) and milli-units (quantity_milli: 1.0 = 1000, 0.5 = 500). Dates must be YYYY-MM-DD. Currency must be uppercase ISO-4217 (e.g. USD, EUR, GBP, MAD). Schemas:\n1) {\"doc_type\":\"invoice\",\"vendor_name\":str,\"vendor_tax_id\":str|null,\"invoice_number\":str,\"invoice_date\":str,\"due_date\":str|null,\"currency\":str,\"line_items\":[{\"description\":str,\"quantity_milli\":int,\"unit_price_cents\":int,\"line_total_cents\":int}],\"subtotal_cents\":int,\"tax_cents\":int,\"discount_cents\":int,\"total_cents\":int,\"payment_terms\":str|null}\n2) {\"doc_type\":\"receipt\",\"merchant_name\":str,\"receipt_date\":str,\"currency\":str,\"items\":[{\"description\":str,\"quantity_milli\":int,\"unit_price_cents\":int,\"line_total_cents\":int}],\"tax_cents\":int,\"tip_cents\":int,\"total_cents\":int,\"payment_method\":str|null}\n3) {\"doc_type\":\"contract_summary\",\"title\":str,\"parties\":[str,...],\"effective_date\":str,\"expiration_date\":str|null,\"currency\":str|null,\"contract_value_cents\":int|null,\"auto_renew\":bool,\"governing_law\":str|null,\"key_obligations\":[str,...]}";
+pub const SITEFORGE_GEN_SYSTEM: &str = "You emit a strict SiteDocument JSON object ONLY (no markdown, no prose, no duplicate keys). Top-level fields: schema_version (1), revision (0), lang (\"en\"), page_title, meta_description, theme {\"ramp\":\"warm|graphite|ink\",\"mode\":\"dark|light\",\"accent_hex\":\"#RRGGBB\",\"font_pairing\":\"technical|warm_human|editorial|bold_craft\"}, blocks [{\"id\":\"blk_...\",\"block\":{\"kind\":\"<kind>\",...}}]. Allowed block kinds: nav_quiet, hero_split, hero_editorial, metric_strip, logo_bar, feature_asymmetric, feature_grid, architecture_diagram, benchmark_table, code_showcase, workflow_steps, comparison_split, testimonial_quote, pricing_tiers, faq_accordion, cta_band, changelog_feed, footer_minimal. Include exactly 1 hero block and 1 footer_minimal block. No emojis, no exclamation marks in chrome, no hype words (supercharge, revolutionize, game-changing, unlock the power, seamless magic).";
+pub const SITEFORGE_PATCH_SYSTEM: &str = "You emit a strict DeltaLock PatchBatch JSON object ONLY (no markdown, no prose, no duplicate keys). Format: {\"base_revision\":<int>,\"ops\":[...]}. Allowed ops:\n- {\"op\":\"update\",\"target_id\":\"blk_...\",\"fields\":{...}}\n- {\"op\":\"insert_after\",\"after_id\":\"blk_...\"|null,\"node\":{\"id\":\"blk_...\",\"kind\":\"<kind>\",\"props\":{...}}}\n- {\"op\":\"remove\",\"target_id\":\"blk_...\"}\n- {\"op\":\"move\",\"target_id\":\"blk_...\",\"after_id\":\"blk_...\"|null}\n- {\"op\":\"set_meta\",\"key\":str,\"value\":any}\nUse the exact base_revision provided and never modify untouched section IDs.";
+pub const HUMANVOICE_SYSTEM: &str = "Write one natural, authentic tweet matching the prompt. Output only the tweet text with no quotes, hashtags spam, or preamble.";
+
 fn defaults(id: &str) -> (&'static str, Option<Value>) {
     match id {
-        "docvault" => (
-            "Extract the document as JSON. Use integer cents for money, milli-units for quantities and ISO dates.",
-            Some(crate::schemas::docvault()),
-        ),
-        "siteforge" => (
-            "Return only a SiteDocument JSON object with stable block IDs. Each block has id and a nested block object tagged by kind.",
-            Some(crate::schemas::siteforge()),
-        ),
-        _ => ("Write naturally and clearly. Return just the requested text.", None),
+        "docvault" => (DOCVAULT_SYSTEM, Some(crate::schemas::docvault())),
+        "siteforge" => (SITEFORGE_GEN_SYSTEM, Some(crate::schemas::siteforge())),
+        _ => (HUMANVOICE_SYSTEM, None),
+    }
+}
+fn default_max_tokens(id: &str) -> usize {
+    match id {
+        "docvault" => 512,
+        "siteforge" => 1408,
+        "humanvoice" => 128,
+        _ => 512,
     }
 }
 
@@ -211,7 +218,7 @@ impl<B: ModelBackend> Engine<B> {
         b.lora_clear()?;
         b.set_embeddings(true);
         let result = (|| -> Result<Value> {
-            let ids = b.tokenize(text, true, true)?;
+            let ids = b.tokenize(text, true, false)?;
             b.decode_tokens(&ids, 0)?;
             Ok(serde_json::to_value(p.classify(b.embeddings()?)?)?)
         })();
@@ -307,9 +314,14 @@ impl<B: ModelBackend> Engine<B> {
         let schema = grammar
             .or_else(|| lens.and_then(|l| l.schema.as_ref()))
             .or(schema.as_ref());
-        let g = self
-            .decoder
-            .decode(&mut self.backend, schema, self.tokenjump, t, start)?;
+        let g = self.decoder.decode(
+            &mut self.backend,
+            schema,
+            self.tokenjump,
+            default_max_tokens(id),
+            t,
+            start,
+        )?;
         self.last = Some(g.telemetry);
         Ok(clean(&g.text).to_owned())
     }
