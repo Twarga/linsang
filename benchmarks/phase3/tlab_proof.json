@@ -1,0 +1,1087 @@
+{
+  "device": "cpu",
+  "route_probe": {
+    "samples": 5,
+    "accuracy": 0.6,
+    "mean_latency_ms": 972.4235247999999,
+    "rows": [
+      {
+        "expected": "siteforge_gen",
+        "predicted": "siteforge_patch",
+        "confidence": 0.9999997615814209,
+        "ok": false,
+        "latency_ms": 1142.0566970000002
+      },
+      {
+        "expected": "siteforge_patch",
+        "predicted": "siteforge_patch",
+        "confidence": 1.0,
+        "ok": true,
+        "latency_ms": 1450.690985
+      },
+      {
+        "expected": "docvault",
+        "predicted": "docvault",
+        "confidence": 1.0,
+        "ok": true,
+        "latency_ms": 1359.903931
+      },
+      {
+        "expected": "humanvoice",
+        "predicted": "general",
+        "confidence": 1.0,
+        "ok": false,
+        "latency_ms": 533.3501590000001
+      },
+      {
+        "expected": "general",
+        "predicted": "general",
+        "confidence": 1.0,
+        "ok": true,
+        "latency_ms": 376.11585199999996
+      }
+    ]
+  },
+  "docvault": {
+    "samples": 15,
+    "verifier_accuracy": [
+      0.9333333333333333,
+      0.9333333333333333
+    ],
+    "outputs_equal_count": 14,
+    "prefix_freeze": {
+      "cold_ms": 10269.175871,
+      "warm_ms": 3923.889182,
+      "hit": true
+    },
+    "tokenjump_speedup": 1.0544617221519323,
+    "deltalock_patch_undo": null,
+    "rows": [
+      {
+        "id": "dv_inv_001",
+        "doc_type": "invoice",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 27739.443837,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 552,
+              "generated_tokens": 279,
+              "forced_tokens": 0,
+              "decode_calls": 281,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 10125.407115,
+              "total_ms": 27739.295537,
+              "tok_per_sec": 10.057933865979273,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 26536.258359000003,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 552,
+              "generated_tokens": 279,
+              "forced_tokens": 84,
+              "decode_calls": 227,
+              "tokenjump_pct": 30.107526881720432,
+              "ttft_ms": 10474.38666,
+              "total_ms": 26536.11141,
+              "tok_per_sec": 10.513974549219757,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_rec_001",
+        "doc_type": "receipt",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 17167.869708000002,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 431,
+              "generated_tokens": 149,
+              "forced_tokens": 0,
+              "decode_calls": 151,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 7953.955620000001,
+              "total_ms": 17167.763071999998,
+              "tok_per_sec": 8.679057334092269,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 16315.278553999999,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 431,
+              "generated_tokens": 149,
+              "forced_tokens": 46,
+              "decode_calls": 123,
+              "tokenjump_pct": 30.87248322147651,
+              "ttft_ms": 8074.781139000001,
+              "total_ms": 16315.163331000002,
+              "tok_per_sec": 9.132608541949999,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_con_001",
+        "doc_type": "contract_summary",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 16519.223931,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 454,
+              "generated_tokens": 132,
+              "forced_tokens": 0,
+              "decode_calls": 134,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8370.621572999999,
+              "total_ms": 16519.097825,
+              "tok_per_sec": 7.990751153506169,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 16111.259746999998,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 454,
+              "generated_tokens": 132,
+              "forced_tokens": 29,
+              "decode_calls": 115,
+              "tokenjump_pct": 21.96969696969697,
+              "ttft_ms": 8556.922865,
+              "total_ms": 16111.129219999999,
+              "tok_per_sec": 8.193094239237938,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_inv_002",
+        "doc_type": "invoice",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 24460.003072,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 524,
+              "generated_tokens": 237,
+              "forced_tokens": 0,
+              "decode_calls": 239,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 9599.54959,
+              "total_ms": 24459.861782,
+              "tok_per_sec": 9.689343386821923,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 22772.777005999997,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 524,
+              "generated_tokens": 237,
+              "forced_tokens": 72,
+              "decode_calls": 193,
+              "tokenjump_pct": 30.379746835443036,
+              "ttft_ms": 9657.843706,
+              "total_ms": 22772.63465,
+              "tok_per_sec": 10.407227957701416,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_rec_002",
+        "doc_type": "receipt",
+        "outputs_equal": false,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 47073.630915,
+            "verifier_passed": false,
+            "error": "[DocIssue { code: \"line_math_mismatch\", field: \"items[0].line_total_cents\", message: \"expected ~7966 cents (2000 * 3983 / 1000), got 7986\" }]",
+            "last_decode": {
+              "prompt_tokens": 486,
+              "generated_tokens": 114,
+              "forced_tokens": 0,
+              "decode_calls": 116,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8969.448862,
+              "total_ms": 16109.366195,
+              "tok_per_sec": 7.07662850419175,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": false
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 44939.274648,
+            "verifier_passed": false,
+            "error": "[DocIssue { code: \"line_math_mismatch\", field: \"items[0].line_total_cents\", message: \"expected ~7966 cents (2000 * 3983 / 1000), got 7986\" }]",
+            "last_decode": {
+              "prompt_tokens": 486,
+              "generated_tokens": 114,
+              "forced_tokens": 34,
+              "decode_calls": 96,
+              "tokenjump_pct": 29.82456140350877,
+              "ttft_ms": 8993.031894,
+              "total_ms": 15462.987274,
+              "tok_per_sec": 7.372443498785228,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": false
+          }
+        ]
+      },
+      {
+        "id": "dv_con_002",
+        "doc_type": "contract_summary",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 16857.093215,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 459,
+              "generated_tokens": 137,
+              "forced_tokens": 0,
+              "decode_calls": 139,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8335.196942,
+              "total_ms": 16856.976719,
+              "tok_per_sec": 8.12719874291475,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 16260.047174000001,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 459,
+              "generated_tokens": 137,
+              "forced_tokens": 29,
+              "decode_calls": 120,
+              "tokenjump_pct": 21.16788321167883,
+              "ttft_ms": 8392.258295,
+              "total_ms": 16259.932217,
+              "tok_per_sec": 8.42561937968994,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_inv_003",
+        "doc_type": "invoice",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 24594.998636,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 529,
+              "generated_tokens": 238,
+              "forced_tokens": 0,
+              "decode_calls": 240,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 9691.547891,
+              "total_ms": 24594.856829,
+              "tok_per_sec": 9.676819899978934,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 23043.485366999997,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 529,
+              "generated_tokens": 238,
+              "forced_tokens": 72,
+              "decode_calls": 194,
+              "tokenjump_pct": 30.252100840336134,
+              "ttft_ms": 9786.312593,
+              "total_ms": 23043.338418,
+              "tok_per_sec": 10.328364566051308,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_rec_003",
+        "doc_type": "receipt",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 20565.803387,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 447,
+              "generated_tokens": 188,
+              "forced_tokens": 0,
+              "decode_calls": 190,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8329.935872,
+              "total_ms": 20565.690253,
+              "tok_per_sec": 9.141438857009707,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 18802.694703,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 447,
+              "generated_tokens": 188,
+              "forced_tokens": 58,
+              "decode_calls": 154,
+              "tokenjump_pct": 30.851063829787233,
+              "ttft_ms": 8347.566861000001,
+              "total_ms": 18802.583738999998,
+              "tok_per_sec": 9.998625859596817,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_con_003",
+        "doc_type": "contract_summary",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 16706.966537,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 458,
+              "generated_tokens": 133,
+              "forced_tokens": 0,
+              "decode_calls": 135,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8412.149214,
+              "total_ms": 16706.851526000002,
+              "tok_per_sec": 7.960805768401008,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 16072.430776000001,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 458,
+              "generated_tokens": 133,
+              "forced_tokens": 29,
+              "decode_calls": 116,
+              "tokenjump_pct": 21.804511278195488,
+              "ttft_ms": 8374.014393,
+              "total_ms": 16072.315793000002,
+              "tok_per_sec": 8.275098729576088,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_inv_004",
+        "doc_type": "invoice",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 18993.411221,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 474,
+              "generated_tokens": 165,
+              "forced_tokens": 0,
+              "decode_calls": 167,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8719.684265,
+              "total_ms": 18993.281342,
+              "tok_per_sec": 8.6872824673604,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 18004.438624,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 474,
+              "generated_tokens": 165,
+              "forced_tokens": 48,
+              "decode_calls": 137,
+              "tokenjump_pct": 29.09090909090909,
+              "ttft_ms": 8777.365705,
+              "total_ms": 18004.309774999998,
+              "tok_per_sec": 9.164472399220315,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_rec_004",
+        "doc_type": "receipt",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 22321.859877000003,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 453,
+              "generated_tokens": 225,
+              "forced_tokens": 0,
+              "decode_calls": 227,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8275.651165,
+              "total_ms": 22321.745266,
+              "tok_per_sec": 10.0798569878277,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 20758.692342,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 453,
+              "generated_tokens": 225,
+              "forced_tokens": 70,
+              "decode_calls": 183,
+              "tokenjump_pct": 31.11111111111111,
+              "ttft_ms": 8314.629132,
+              "total_ms": 20758.576182999997,
+              "tok_per_sec": 10.838893670571743,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_con_004",
+        "doc_type": "contract_summary",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 16267.273844000001,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 452,
+              "generated_tokens": 128,
+              "forced_tokens": 0,
+              "decode_calls": 130,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8343.292385,
+              "total_ms": 16267.158597000001,
+              "tok_per_sec": 7.868614499375806,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 15604.755937,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 452,
+              "generated_tokens": 128,
+              "forced_tokens": 29,
+              "decode_calls": 111,
+              "tokenjump_pct": 22.65625,
+              "ttft_ms": 8306.690039,
+              "total_ms": 15604.639806,
+              "tok_per_sec": 8.202688533110766,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_inv_005",
+        "doc_type": "invoice",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 21122.769946999997,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 491,
+              "generated_tokens": 194,
+              "forced_tokens": 0,
+              "decode_calls": 196,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 9020.619397999999,
+              "total_ms": 21122.631256999997,
+              "tok_per_sec": 9.184461804951917,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 19831.278651,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 491,
+              "generated_tokens": 194,
+              "forced_tokens": 60,
+              "decode_calls": 158,
+              "tokenjump_pct": 30.927835051546392,
+              "ttft_ms": 9053.602986,
+              "total_ms": 19831.140015999998,
+              "tok_per_sec": 9.782594437005564,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_rec_005",
+        "doc_type": "receipt",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 14746.24937,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 423,
+              "generated_tokens": 114,
+              "forced_tokens": 0,
+              "decode_calls": 116,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 7674.692006,
+              "total_ms": 14746.146450999999,
+              "tok_per_sec": 7.730833297960985,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 14118.270370999999,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 423,
+              "generated_tokens": 114,
+              "forced_tokens": 34,
+              "decode_calls": 96,
+              "tokenjump_pct": 29.82456140350877,
+              "ttft_ms": 7711.343798,
+              "total_ms": 14118.165203,
+              "tok_per_sec": 8.07470364320258,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      },
+      {
+        "id": "dv_con_005",
+        "doc_type": "contract_summary",
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 16353.193411999999,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 451,
+              "generated_tokens": 130,
+              "forced_tokens": 0,
+              "decode_calls": 132,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 8258.713034999999,
+              "total_ms": 16353.076665,
+              "tok_per_sec": 7.949574423401017,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 15714.274677000001,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 451,
+              "generated_tokens": 130,
+              "forced_tokens": 29,
+              "decode_calls": 113,
+              "tokenjump_pct": 22.307692307692307,
+              "ttft_ms": 8262.946635,
+              "total_ms": 15714.159751000001,
+              "tok_per_sec": 8.272793586162136,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": true
+          }
+        ]
+      }
+    ]
+  },
+  "siteforge": {
+    "samples": 6,
+    "verifier_accuracy": [
+      1.0,
+      1.0
+    ],
+    "outputs_equal_count": 4,
+    "prefix_freeze": {
+      "cold_ms": 6508.226437,
+      "warm_ms": 2143.637171,
+      "hit": true
+    },
+    "tokenjump_speedup": 1.00552456983856,
+    "deltalock_patch_undo": {
+      "patch_ok": true,
+      "undo_ok": true,
+      "initial_revision": 0,
+      "patched_revision": 1,
+      "restored_title_match": true
+    },
+    "rows": [
+      {
+        "id": "sf_gen_01",
+        "doc_type": null,
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 61497.102582,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 352,
+              "generated_tokens": 857,
+              "forced_tokens": 0,
+              "decode_calls": 859,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6458.486223999999,
+              "total_ms": 61496.589903,
+              "tok_per_sec": 13.935732068262094,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 60425.178841,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 352,
+              "generated_tokens": 857,
+              "forced_tokens": 48,
+              "decode_calls": 845,
+              "tokenjump_pct": 5.600933488914819,
+              "ttft_ms": 6459.859920999999,
+              "total_ms": 60424.690466,
+              "tok_per_sec": 14.182943981851592,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      },
+      {
+        "id": "sf_gen_02",
+        "doc_type": null,
+        "outputs_equal": false,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 59766.506204000005,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 357,
+              "generated_tokens": 840,
+              "forced_tokens": 0,
+              "decode_calls": 842,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6510.008930999999,
+              "total_ms": 59766.006151,
+              "tok_per_sec": 14.054812327223662,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 59355.979486000004,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 357,
+              "generated_tokens": 841,
+              "forced_tokens": 49,
+              "decode_calls": 828,
+              "tokenjump_pct": 5.826397146254459,
+              "ttft_ms": 6504.803075,
+              "total_ms": 59355.495130999996,
+              "tok_per_sec": 14.168865041794003,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      },
+      {
+        "id": "sf_gen_03",
+        "doc_type": null,
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 58292.181425,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 350,
+              "generated_tokens": 820,
+              "forced_tokens": 0,
+              "decode_calls": 822,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6404.959924,
+              "total_ms": 58291.683033,
+              "tok_per_sec": 14.067186901016099,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 58669.698438,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 350,
+              "generated_tokens": 820,
+              "forced_tokens": 48,
+              "decode_calls": 808,
+              "tokenjump_pct": 5.853658536585366,
+              "ttft_ms": 6436.956671,
+              "total_ms": 58669.203358,
+              "tok_per_sec": 13.976668389314113,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      },
+      {
+        "id": "sf_gen_04",
+        "doc_type": null,
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 53362.639731999996,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 352,
+              "generated_tokens": 740,
+              "forced_tokens": 0,
+              "decode_calls": 742,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6527.116797,
+              "total_ms": 53362.173266,
+              "tok_per_sec": 13.86750116625207,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 52671.272252999996,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 352,
+              "generated_tokens": 740,
+              "forced_tokens": 48,
+              "decode_calls": 728,
+              "tokenjump_pct": 6.486486486486487,
+              "ttft_ms": 6453.882831,
+              "total_ms": 52670.825161,
+              "tok_per_sec": 14.049523578528088,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      },
+      {
+        "id": "sf_gen_05",
+        "doc_type": null,
+        "outputs_equal": false,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 64630.521535,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 359,
+              "generated_tokens": 913,
+              "forced_tokens": 0,
+              "decode_calls": 915,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6631.355562,
+              "total_ms": 64629.990961999996,
+              "tok_per_sec": 14.126568585423595,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 65422.433212,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 359,
+              "generated_tokens": 932,
+              "forced_tokens": 49,
+              "decode_calls": 919,
+              "tokenjump_pct": 5.257510729613734,
+              "ttft_ms": 6706.098978,
+              "total_ms": 65421.905464,
+              "tok_per_sec": 14.245992888618257,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      },
+      {
+        "id": "sf_gen_06",
+        "doc_type": null,
+        "outputs_equal": true,
+        "runs": [
+          {
+            "tokenjump": false,
+            "elapsed_ms": 54339.236487999995,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 353,
+              "generated_tokens": 748,
+              "forced_tokens": 0,
+              "decode_calls": 750,
+              "tokenjump_pct": 0.0,
+              "ttft_ms": 6515.398991999999,
+              "total_ms": 54338.780098999996,
+              "tok_per_sec": 13.765491213406271,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          },
+          {
+            "tokenjump": true,
+            "elapsed_ms": 53410.27579299999,
+            "verifier_passed": true,
+            "error": null,
+            "last_decode": {
+              "prompt_tokens": 353,
+              "generated_tokens": 747,
+              "forced_tokens": 48,
+              "decode_calls": 735,
+              "tokenjump_pct": 6.42570281124498,
+              "ttft_ms": 6629.444571999999,
+              "total_ms": 53409.810505,
+              "tok_per_sec": 13.98619453873683,
+              "prefix_freeze_hit": false
+            },
+            "exact_match": null
+          }
+        ]
+      }
+    ]
+  },
+  "humanvoice": {
+    "samples": 3,
+    "clean_count": 3,
+    "rows": [
+      {
+        "text": "Why is it better to run small local models on your own laptop than to pay for cloud api bills",
+        "clean": true,
+        "last_decode": {
+          "prompt_tokens": 63,
+          "generated_tokens": 20,
+          "forced_tokens": 0,
+          "decode_calls": 22,
+          "tokenjump_pct": 0.0,
+          "ttft_ms": 1280.177207,
+          "total_ms": 2456.7313099999997,
+          "tok_per_sec": 8.14089840374119,
+          "prefix_freeze_hit": false
+        }
+      },
+      {
+        "text": "i think we should build focused tools instead of giant platforms",
+        "clean": true,
+        "last_decode": {
+          "prompt_tokens": 57,
+          "generated_tokens": 11,
+          "forced_tokens": 0,
+          "decode_calls": 13,
+          "tokenjump_pct": 0.0,
+          "ttft_ms": 1200.989378,
+          "total_ms": 1862.6593759999998,
+          "tok_per_sec": 5.905534925887599,
+          "prefix_freeze_hit": false
+        }
+      },
+      {
+        "text": "I find it refreshingly fast that software that is not online is fast",
+        "clean": true,
+        "last_decode": {
+          "prompt_tokens": 58,
+          "generated_tokens": 15,
+          "forced_tokens": 0,
+          "decode_calls": 17,
+          "tokenjump_pct": 0.0,
+          "ttft_ms": 1171.5724169999999,
+          "total_ms": 2054.000963,
+          "tok_per_sec": 7.302820334656289,
+          "prefix_freeze_hit": false
+        }
+      }
+    ]
+  },
+  "kb_query": {
+    "mounted": true,
+    "queries": 5,
+    "p95_us": 4629.611,
+    "max_token_count": 225,
+    "within_450_budget": true
+  },
+  "sandbox": {
+    "transform_ok": true,
+    "infinite_loop_aborted": true,
+    "memory_bomb_aborted": true
+  },
+  "telemetry": {
+    "rss_mib": 2212,
+    "hwm_mib": 2212,
+    "autogear": {
+      "logical_cores": 8,
+      "threads": 4,
+      "total_mib": 31427,
+      "available_mib": 26441,
+      "avx2": true,
+      "avx512": false,
+      "neon": false,
+      "gpu": "Vulkan",
+      "n_gpu_layers": 0,
+      "reasoning": false,
+      "dflash2_enabled": false
+    },
+    "active_packs": [
+      "docvault",
+      "humanvoice",
+      "linsang-docs",
+      "route-probe",
+      "siteforge"
+    ],
+    "last_decode": {
+      "prompt_tokens": 58,
+      "generated_tokens": 15,
+      "forced_tokens": 0,
+      "decode_calls": 17,
+      "tokenjump_pct": 0.0,
+      "ttft_ms": 1171.5724169999999,
+      "total_ms": 2054.000963,
+      "tok_per_sec": 7.302820334656289,
+      "prefix_freeze_hit": false
+    },
+    "switch_ms": 1171.2585060000001
+  }
+}
