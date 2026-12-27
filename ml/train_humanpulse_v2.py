@@ -388,6 +388,7 @@ def main() -> None:
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     total_steps = math.ceil(len(tr_loader) * EPOCHS)
     sched = get_cosine_schedule_with_warmup(opt, int(round(total_steps * WARMUP_RATIO)), total_steps)
+    scaler = torch.amp.GradScaler("cuda", enabled=(amp_dtype == torch.float16))
 
     best_auc = -1.0
     best_ep = -1
@@ -401,9 +402,16 @@ def main() -> None:
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=True):
                 out = model(input_ids=b["input_ids"].to(device), attention_mask=b["attention_mask"].to(device))
                 loss = loss_fn(out.logits, b["labels"].to(device))
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                opt.step()
             sched.step()
             loss_sum += float(loss.item())
         vl, vy = predict_logits(model, va_loader, device, amp_dtype)

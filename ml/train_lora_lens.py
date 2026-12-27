@@ -247,12 +247,14 @@ def run_dpo_epoch(model, pairs: list[dict], ref_lps: list[tuple[float, float]], 
     model.train()
     model.config.use_cache = False
     opt = make_loraplus_optimizer(model, lr_a, lr_b, wd=0.01)
+    scaler = torch.amp.GradScaler("cuda", enabled=(amp_dtype == torch.float16))
     total_updates = max(1, math.ceil(len(pairs) / grad_accum))
     sched = get_cosine_schedule_with_warmup(opt, max(1, int(total_updates * 0.1)), total_updates)
     order = list(range(len(pairs)))
     random.shuffle(order)
     opt.zero_grad(set_to_none=True)
     losses = []
+    accum_count = 0
     for step, idx in enumerate(order, start=1):
         p = pairs[idx]
         ref_c, ref_r = ref_lps[idx]
@@ -260,13 +262,29 @@ def run_dpo_epoch(model, pairs: list[dict], ref_lps: list[tuple[float, float]], 
         pi_r, _ = seq_logprob(model, p["r_inp"], p["r_lbl"], amp_dtype)
         margin = beta * ((pi_c - ref_c) - (pi_r - ref_r))
         loss = -F.logsigmoid(margin) + rpo_alpha * nll_c
-        (loss / grad_accum).backward()
+        if not torch.isfinite(loss):
+            opt.zero_grad(set_to_none=True)
+            accum_count = 0
+            continue
+        scaled = loss / grad_accum
+        if scaler.is_enabled():
+            scaler.scale(scaled).backward()
+        else:
+            scaled.backward()
         losses.append(float(loss.item()))
-        if step % grad_accum == 0 or step == len(order):
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+        accum_count += 1
+        if accum_count >= grad_accum or step == len(order):
+            if scaler.is_enabled():
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                opt.step()
             sched.step()
             opt.zero_grad(set_to_none=True)
+            accum_count = 0
     return float(np.mean(losses)) if losses else 0.0
 
 
@@ -376,11 +394,16 @@ def main() -> None:
         target_modules=TARGET_MODULES,
     )
     model = get_peft_model(base, lora_cfg)
+    # Keep trainable LoRA weights in FP32 master precision so GradScaler unscaling works cleanly under FP16 AMP.
+    for p in model.parameters():
+        if p.requires_grad:
+            p.data = p.data.float()
     model.print_trainable_parameters()
 
     # Stage 1: LoRA+ SFT
-    micro_bs = 4 if args.max_seq_len <= 1024 else 2
+    micro_bs = 1 if (amp_dtype == torch.float16 and args.max_seq_len > 1024) else (2 if args.max_seq_len > 1024 else 4)
     grad_accum = max(1, 16 // micro_bs)
+    scaler = torch.amp.GradScaler("cuda", enabled=(amp_dtype == torch.float16))
     opt = make_loraplus_optimizer(model, lr_a=1.5e-4, lr_b=1.2e-3, wd=0.01)
     steps_per_ep = math.ceil(len(tr_items) / (micro_bs * grad_accum))
     total_steps = max(1, steps_per_ep * args.epochs)
@@ -405,14 +428,28 @@ def main() -> None:
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=True):
                 out = model(input_ids=inp_t, attention_mask=msk_t, labels=lbl_t, use_cache=False)
                 loss = out.loss / grad_accum
-            loss.backward()
+            if not torch.isfinite(loss):
+                opt.zero_grad(set_to_none=True)
+                micro_count = 0
+                continue
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+            else:
+                loss.backward()
             ep_losses.append(float(out.loss.item()))
             micro_count += 1
             if micro_count % grad_accum == 0 or (start + micro_bs) >= len(order):
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                opt.step()
+                if scaler.is_enabled():
+                    scaler.unscale_(opt)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    scaler.step(opt)
+                    scaler.update()
+                else:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    opt.step()
                 sched.step()
                 opt.zero_grad(set_to_none=True)
+                micro_count = 0
         val_loss = eval_sft_loss(model, va_items, amp_dtype)
         tr_loss = float(np.mean(ep_losses))
         print(f"[lora:{args.lens}] SFT ep={ep}/{args.epochs} train_loss={tr_loss:.4f} val_loss={val_loss:.4f}", flush=True)
