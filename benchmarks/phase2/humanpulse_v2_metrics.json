@@ -38,7 +38,8 @@
       "ai_writer_v4": 0.935208
     }
   },
-  "strict_unseen_eval_244_zero_shot_opus": {
+  "strict_unseen_eval_244_mixed_incl_zero_shot_opus": {
+    "eval_note": "Mixed 244-row strict eval from 9 unseen authors combining human vs ai_writer_v3, ai_writer_v4, and zero-shot ai_opus_std / ai_opus_casual (see per_source_auroc for per-generator breakdown).",
     "n_rows": 244,
     "auroc": 0.730218,
     "f1": 0.5,

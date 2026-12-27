@@ -27,6 +27,21 @@
 
 ---
 
-## Scalpel #3b Re-Audit Verification
+## Scalpel #3b Re-Audit Findings & Final Remediations
 
-*(Pending `gpt-6.3-astra` re-check — results will be appended upon completion.)*
+Scalpel #3b (`gpt-6.3-astra`, `HEAD 8f14850`) verified **11/14 original findings RESOLVED** and all headline benchmark numbers matching 100%, flagging 6 residual items (`CRITICAL=1, HIGH=2, MEDIUM=2, LOW=1`) — all fixed before Scalpel #3c:
+
+| Item | Severity | Fix & Regression Coverage |
+|---|---|---|
+| #1 (Python guards) | `CRITICAL` | Added explicit source allowlists (`PERMITTED_DPO_SOURCES`, `PERMITTED_TRAIN_SOURCES`, `PERMITTED_NEG_SOURCES`, `PERMITTED_HV_DPO_SOURCES`) with unconditional `ValueError` checks (never `assert`) across cached/generated `lfm3_negs`, `dpo_raw`, and `extra`, enforcing `rejected_source` OR `source`, checking `temperature.json["version"] == "v2_clean_zero_closed_llm"` before loading `HumanPulse` RL rewards, deriving `zero_closed_llm_*_verified` flags from runtime checks, and recording `dpo_source_counts` in future runs. Added `tools/test_provenance.py`. *(The 300 sampled DPO pairs in v2-clean training came from the verified 1,238-row `humanvoice_dpo_pairs.jsonl` containing only `ai_writer_v3` and `ai_writer_v4`.)* |
+| #2 (Store mmap boundary) | `HIGH` | Safe `ImmutablePackStore::new()` defaults to bounded owned memory (`use_mmap: false`). Zero-copy mmap requires explicit `unsafe ImmutablePackStore::new_mmap_unchecked()` with lifetime immutability contract. `Engine` uses safe `ImmutablePackStore::new()` and drops non-KB owned `ZeroPackPack` buffers immediately after extracting metadata/adapters. |
+| #4 (Section allowlist) | `HIGH` | Added `optional_sections()` per `ModuleKind` matching `docs/LNSG-SPEC.md` §5 (updated `Tone` optional list to `PROMPT_SYSTEM, EVAL_SUITE`). `validate_sections()` rejects unexpected sections with `UnexpectedSection(ModuleKind, SectionType)`. Test: `unexpected_section_rejected_per_kind`. |
+| Mixed strict-244 AUROC | `MEDIUM` | Relabeled `0.730218` as `strict_unseen_eval_244_mixed_incl_zero_shot_opus` (human vs `ai_writer_v3` `0.9413`, `ai_writer_v4` `0.9352`, zero-shot `ai_opus_std` `0.7334`, `ai_opus_casual` `0.2482`) in JSON, script, and `docs/TECHNICAL_REPORT.md`. |
+| Bounded safe `open()` | `MEDIUM` | `ZeroPackPack::open()` enforces `MAX_OWNED_PACK_BYTES` (`256 MiB`), validates the 128-byte header before reserving memory, uses `try_reserve_exact()`, performs bounded `take(remaining + 1)` reads, checks exact length, and converts `Vec<u8>::into_boxed_slice()` to `Arc<[u8]>`. Test: `bounded_safe_open_rejects_bad_header_and_oversized_file`. |
+| Wildcard/ephemeral `Host` | `LOW` | `server::serve()` passes `stream.local_addr().ok()` instead of listener `addr`, fixing wildcard and port-`0` binds while keeping strict authority validation. |
+
+---
+
+## Scalpel #3c Final Sign-Off
+
+*(Pending `gpt-6.3-astra` final verification — results will be appended upon completion.)*

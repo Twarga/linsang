@@ -18,6 +18,7 @@ import humanvoice_rubric as rubric
 REPO = "poseljacob/tweet-human-vs-ai-v5"
 BASE_URL = f"https://huggingface.co/datasets/{REPO}/resolve/main"
 CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
+PERMITTED_DPO_SOURCES = frozenset({"ai_writer_v3", "ai_writer_v4"})
 HUMANVOICE_SYSTEM = (
     "Write one natural, authentic tweet matching the prompt. "
     "Output only the tweet text with no quotes, hashtags spam, or preamble."
@@ -27,6 +28,17 @@ HUMANVOICE_SYSTEM = (
 def is_closed_llm_source(src: str) -> bool:
     low = src.strip().lower()
     return any(tok in low for tok in CLOSED_LLM_TOKENS)
+
+
+def validate_dpo_source(src: str) -> str:
+    clean = src.strip().lower()
+    if not clean:
+        raise ValueError("missing rejected_source in HumanVoice DPO row")
+    if is_closed_llm_source(clean):
+        raise ValueError(f"closed-LLM source blocked in HumanVoice DPO: {clean}")
+    if clean not in PERMITTED_DPO_SOURCES:
+        raise ValueError(f"unapproved rejected_source in HumanVoice DPO: {clean}")
+    return clean
 
 
 def fetch(cache_dir: Path, filename: str) -> Path:
@@ -103,10 +115,13 @@ def main() -> None:
         spark = str(hum.get("spark") or "").strip()
         prompt = f"Write a short, authentic tweet based on this spark: {spark}" if spark else "Write one natural, authentic tweet."
         for idx, ai in enumerate(ais):
-            src = str(ai.get("source", "ai"))
-            if is_closed_llm_source(src):
+            raw_src = str(ai.get("source") or "").strip()
+            if not raw_src:
+                raise ValueError(f"missing source field in HumanVoice row group={gid} idx={idx}")
+            if is_closed_llm_source(raw_src):
                 excluded_closed += 1
                 continue
+            src = validate_dpo_source(raw_src)
             source_counts[src] = source_counts.get(src, 0) + 1
             dpo_pairs.append(
                 {
@@ -120,7 +135,12 @@ def main() -> None:
                     "rejected": str(ai["text"]).strip(),
                 }
             )
-    assert not any(is_closed_llm_source(str(p.get("rejected_source", ""))) for p in dpo_pairs), "closed-LLM leak in dpo_pairs!"
+    zero_closed_verified = bool(dpo_pairs) and all(
+        str(p.get("rejected_source") or "").strip().lower() in PERMITTED_DPO_SOURCES
+        for p in dpo_pairs
+    )
+    if not zero_closed_verified:
+        raise ValueError("HumanVoice DPO provenance verification failed")
 
     def dump(name: str, items: list[dict[str, Any]]) -> None:
         with open(args.out_dir / name, "w", encoding="utf-8") as f:
@@ -146,7 +166,7 @@ def main() -> None:
         "dpo_pairs": len(dpo_pairs),
         "dpo_rejected_source_counts": dict(sorted(source_counts.items())),
         "excluded_closed_llm_rows": excluded_closed,
-        "zero_closed_llm_train_verified": True,
+        "zero_closed_llm_train_verified": zero_closed_verified,
         "strict_unseen_eval_authors_count": len(strict_unseen_authors),
         "strict_unseen_overlap_with_train": 0,
         "rubric_audit": rubric_audit,

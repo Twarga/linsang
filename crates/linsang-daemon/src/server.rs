@@ -20,9 +20,10 @@ pub fn serve<B: ModelBackend>(engine: &mut Engine<B>, addr: SocketAddr, allow: b
     check_bind(addr, allow)?;
     for stream in TcpListener::bind(addr)?.incoming() {
         let mut stream = stream?;
+        let local = stream.local_addr().ok();
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
-        let _ = handle(engine, &mut stream, Some(addr));
+        let _ = handle(engine, &mut stream, local);
     }
     Ok(())
 }
@@ -257,6 +258,15 @@ mod tests {
             )
             .is_ok()
         );
+        // Ephemeral bind derives concrete local_addr() instead of comparing against port 0.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let actual = listener.local_addr().unwrap();
+        let host_hdr = format!("GET /health HTTP/1.1\r\nHost: {actual}\r\n\r\n");
+        assert_eq!(
+            request(host_hdr.as_bytes(), Some(actual)).unwrap().0,
+            "GET /health"
+        );
+        assert!(request(host_hdr.as_bytes(), Some("127.0.0.1:0".parse().unwrap())).is_err());
     }
     #[test]
     fn binds() {

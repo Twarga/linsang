@@ -97,6 +97,7 @@ pub enum ZeroPackError {
     Overlap,
     Duplicate(SectionType),
     Missing(SectionType),
+    UnexpectedSection(ModuleKind, SectionType),
     MissingJudgeWeights,
     HeaderDigest,
     SectionDigest(SectionType),

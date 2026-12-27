@@ -65,9 +65,14 @@ pub struct InstalledPack {
 }
 
 /// The root is a protected directory owned exclusively by the store.
-/// Published generations are retained so existing mappings remain valid.
+/// Published generations are retained so existing readers remain valid.
+///
+/// The safe [`ImmutablePackStore::new`] constructor reads packs into bounded
+/// owned memory (zero `unsafe`). Callers requiring zero-copy mmap for multi-GB
+/// `.lnsg-kb` packs must opt into [`ImmutablePackStore::new_mmap_unchecked`].
 pub struct ImmutablePackStore {
     root: PathBuf,
+    use_mmap: bool,
 }
 
 fn matches_file(path: &Path, data: &[u8]) -> Result<bool, Error> {
@@ -94,8 +99,35 @@ fn seal(file: File) -> Result<(), Error> {
 }
 
 impl ImmutablePackStore {
+    /// Create a safe pack store backed by bounded owned memory (no `unsafe` mmap).
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            use_mmap: false,
+        }
+    }
+
+    /// Create a zero-copy mmap-backed pack store.
+    ///
+    /// # Safety
+    /// The caller must guarantee that `root` is exclusively controlled so no
+    /// published or staged `.lnsg` file is ever modified, truncated, or
+    /// replaced in place for the lifetime of this store and every pack clone
+    /// opened from it.
+    pub unsafe fn new_mmap_unchecked(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            use_mmap: true,
+        }
+    }
+
+    fn open_pack(&self, path: &Path) -> Result<ZeroPackPack, Error> {
+        if self.use_mmap {
+            // SAFETY: guaranteed by `ImmutablePackStore::new_mmap_unchecked`.
+            unsafe { ZeroPackPack::open_mmap_unchecked(path) }
+        } else {
+            ZeroPackPack::open(path)
+        }
     }
 
     fn home(&self, id: &str) -> Result<PathBuf, Error> {
@@ -143,8 +175,7 @@ impl ImmutablePackStore {
         let mut src = File::open(src_path).map_err(Error::from)?;
         std::io::copy(&mut src, &mut copy).map_err(Error::from)?;
         seal(copy)?;
-        // SAFETY: `path` lives inside a private staging directory and was just sealed read-only.
-        let pack = unsafe { ZeroPackPack::open_mmap_unchecked(&path)? };
+        let pack = self.open_pack(&path)?;
         pack.verify_all_sections()?;
         let digest = pack.header().header_dir_blake3;
         let generation = blake3::Hash::from(digest).to_hex().to_string();
@@ -180,8 +211,7 @@ impl ImmutablePackStore {
             {
                 return Err(Error::InvalidGeneration.into());
             }
-            // SAFETY: verified read-only file inside store-owned generation directory.
-            let existing = unsafe { ZeroPackPack::open_mmap_unchecked(&pack_path)? };
+            let existing = self.open_pack(&pack_path)?;
             if existing.header().header_dir_blake3 != digest {
                 return Err(Error::InvalidGeneration.into());
             }
@@ -219,8 +249,7 @@ impl ImmutablePackStore {
         if !path.metadata()?.permissions().readonly() {
             return Err(Error::InvalidGeneration);
         }
-        // SAFETY: store-owned active generation files are published sealed read-only and never mutated.
-        let pack = unsafe { ZeroPackPack::open_mmap_unchecked(path)? };
+        let pack = self.open_pack(&path)?;
         if hash.as_bytes() != &pack.header().header_dir_blake3 {
             return Err(Error::InvalidGeneration);
         }

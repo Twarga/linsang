@@ -142,6 +142,11 @@ impl AsRef<[u8]> for PackBacking {
     }
 }
 
+/// Upper bound on safe owned-memory `ZeroPackPack::open()` reads (256 MiB).
+/// Larger packs (e.g., multi-GB `.lnsg-kb`) require `open_mmap_unchecked` on an
+/// immutable store-owned file.
+pub const MAX_OWNED_PACK_BYTES: u64 = 256 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct ZeroPackPack {
     backing: PackBacking,
@@ -151,23 +156,40 @@ pub struct ZeroPackPack {
 }
 
 impl ZeroPackPack {
-    /// Open an untrusted or external file into owned memory so concurrent
-    /// modification or truncation of `path` cannot cause UB.
+    /// Open an untrusted or external file into bounded owned memory so
+    /// concurrent modification or truncation of `path` cannot cause UB.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
         let mut file = File::open(path)?;
         let len = file.metadata()?.len();
-        if len < 128 {
+        if len < ZEROPACK_HEADER_LEN as u64 {
             return Err(Error::DirectoryOutOfBounds {
-                dir_end: 128,
+                dir_end: ZEROPACK_HEADER_LEN as u64,
                 total_size: len,
             });
         }
-        if len > isize::MAX as u64 {
+        if len > MAX_OWNED_PACK_BYTES {
             return Err(Error::FileTooLarge(len));
         }
-        let mut buf = Vec::with_capacity(len as usize);
-        file.read_to_end(&mut buf)?;
-        Self::from_backing(PackBacking::Owned(Arc::from(buf)))
+        // Validate fixed 128-byte header before reserving the body buffer.
+        let mut hdr_bytes = [0u8; ZEROPACK_HEADER_LEN];
+        file.read_exact(&mut hdr_bytes)?;
+        let header = ZeroPackHeader::from_le_bytes(&hdr_bytes);
+        header.validate_header(len)?;
+
+        let mut buf = Vec::new();
+        buf.try_reserve_exact(len as usize)
+            .map_err(|_| Error::FileTooLarge(len))?;
+        buf.extend_from_slice(&hdr_bytes);
+        let remaining = len - ZEROPACK_HEADER_LEN as u64;
+        file.take(remaining.saturating_add(1))
+            .read_to_end(&mut buf)?;
+        if buf.len() as u64 != len {
+            return Err(Error::FileSizeMismatch {
+                header: len,
+                actual: buf.len() as u64,
+            });
+        }
+        Self::from_backing(PackBacking::Owned(Arc::from(buf.into_boxed_slice())))
     }
 
     /// Map a file read-only without copying.

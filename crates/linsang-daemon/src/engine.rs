@@ -22,6 +22,7 @@ use std::{
 
 #[derive(Default)]
 struct Lens {
+    mounted: bool,
     adapter: Option<(PathBuf, Digest)>,
     system: Option<String>,
     schema: Option<Value>,
@@ -65,12 +66,15 @@ impl Lens {
         let index = section(&pack, S::MicroIndexDb)?
             .map(MicroIndex::from_bytes)
             .transpose()?;
+        let has_index = index.is_some();
         Ok(Self {
+            mounted: true,
             system,
             schema,
             probe,
             index,
-            pack: Some(pack),
+            // Only retain the owned pack handle for KB packs that lazily decompress blocks.
+            pack: if has_index { Some(pack) } else { None },
             adapter: None,
         })
     }
@@ -215,7 +219,7 @@ impl<B: ModelBackend> Engine<B> {
     pub fn packs(&self) -> Vec<&str> {
         self.lenses
             .iter()
-            .filter(|(_, l)| l.pack.is_some())
+            .filter(|(_, l)| l.mounted)
             .map(|(k, _)| k.as_str())
             .collect()
     }

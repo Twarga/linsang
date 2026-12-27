@@ -37,6 +37,34 @@ import humanvoice_rubric as hv_rubric
 
 MODEL_ID = "LiquidAI/LFM3-1.7B"
 CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
+PERMITTED_HV_DPO_SOURCES = frozenset({"ai_writer_v3", "ai_writer_v4", "ai_lfm3_raw"})
+CLEAN_HP_VERSION = "v2_clean_zero_closed_llm"
+
+
+def validate_hv_dpo_rows(rows: list[dict], label: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for idx, row in enumerate(rows):
+        src = str(row.get("rejected_source") or row.get("source") or "").strip().lower()
+        if not src:
+            raise ValueError(f"missing source/rejected_source in {label} row index={idx}")
+        if any(tok in src for tok in CLOSED_LLM_TOKENS):
+            raise ValueError(f"closed-LLM source blocked in {label} row index={idx}: {src}")
+        if src not in PERMITTED_HV_DPO_SOURCES:
+            raise ValueError(f"unapproved source in {label} row index={idx}: {src}")
+        counts[src] = counts.get(src, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def verify_clean_hp_checkpoint(hp_ckpt: Path) -> float:
+    tmeta = hp_ckpt / "temperature.json"
+    if not tmeta.is_file():
+        raise ValueError(f"missing HumanPulse temperature.json in {hp_ckpt}; refusing unverified RLVR reward checkpoint")
+    data = json.loads(tmeta.read_text(encoding="utf-8"))
+    if data.get("version") != CLEAN_HP_VERSION:
+        raise ValueError(
+            f"refusing unverified HumanPulse checkpoint version={data.get('version')!r} (expected {CLEAN_HP_VERSION!r})"
+        )
+    return float(data.get("temperature", 1.0))
 HF_PATH_FILE = Path("/content/hf_lfm3_path.txt")
 CONVERT_SCRIPT = Path("/content/llama_lora_tools/convert_lora_to_gguf.py")
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "in_proj", "out_proj", "w1", "w2", "w3"]
@@ -416,15 +444,13 @@ def main() -> None:
 
     # Load and encode DPO pairs.
     dpo_raw = load_jsonl(args.dpo_jsonl)
+    hv_dpo_source_counts: dict[str, int] = {}
+    hv_dpo_verified = False
     if args.lens == "humanvoice":
-        for row in dpo_raw:
-            src = str(row.get("rejected_source", "")).strip().lower()
-            assert not any(tok in src for tok in CLOSED_LLM_TOKENS), f"closed-LLM source blocked in HumanVoice DPO: {src}"
+        validate_hv_dpo_rows(dpo_raw, "HumanVoice DPO")
     if args.lens == "humanvoice" and args.extra_dpo_negatives and args.extra_dpo_negatives.exists():
         extra = load_jsonl(args.extra_dpo_negatives)
-        for row in extra:
-            src = str(row.get("rejected_source", "")).strip().lower()
-            assert not any(tok in src for tok in CLOSED_LLM_TOKENS), f"closed-LLM source blocked in extra DPO: {src}"
+        validate_hv_dpo_rows(extra, "HumanVoice extra DPO")
         random.Random(args.seed).shuffle(dpo_raw)
         random.Random(args.seed).shuffle(extra)
         half = args.max_dpo_pairs // 2
@@ -432,6 +458,9 @@ def main() -> None:
     else:
         random.Random(args.seed).shuffle(dpo_raw)
         dpo_raw = dpo_raw[: args.max_dpo_pairs]
+    if args.lens == "humanvoice":
+        hv_dpo_source_counts = validate_hv_dpo_rows(dpo_raw, "HumanVoice final DPO")
+        hv_dpo_verified = bool(dpo_raw) and all(s in PERMITTED_HV_DPO_SOURCES for s in hv_dpo_source_counts)
 
     dpo_pairs = []
     for r in dpo_raw:
@@ -549,11 +578,9 @@ def main() -> None:
 
     hp_clf, hp_tok, hp_temp = None, None, 1.0
     if args.lens == "humanvoice" and args.hp_ckpt.exists():
+        hp_temp = verify_clean_hp_checkpoint(args.hp_ckpt)
         hp_tok = AutoTokenizer.from_pretrained(args.hp_ckpt)
         hp_clf = AutoModelForSequenceClassification.from_pretrained(args.hp_ckpt).to("cuda").eval()
-        tmeta = args.hp_ckpt / "temperature.json"
-        if tmeta.exists():
-            hp_temp = float(json.loads(tmeta.read_text()).get("temperature", 1.0))
 
     def score_rollout(text: str) -> bool:
         if args.lens == "docvault":
@@ -699,6 +726,8 @@ def main() -> None:
         "sft_history": sft_history,
         "sft_best_val_loss": round(best_val, 5),
         "dpo_pairs": len(dpo_pairs),
+        "dpo_source_counts": hv_dpo_source_counts if args.lens == "humanvoice" else None,
+        "zero_closed_llm_dpo_verified": hv_dpo_verified if args.lens == "humanvoice" else None,
         "dpo_loss": round(dpo_loss, 5),
         "post_dpo_val_loss": round(post_dpo_val, 5),
         "s1_pass": s1_pass,

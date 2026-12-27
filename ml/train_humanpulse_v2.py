@@ -51,11 +51,34 @@ MODEL_ID = "LiquidAI/LFM3-1.7B"
 DETECTOR_BASE = "answerdotai/ModernBERT-base"
 DATASET_REPO = "poseljacob/tweet-human-vs-ai-v5"
 CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
+PERMITTED_TRAIN_SOURCES = frozenset({"human", "ai_writer_v3", "ai_writer_v4", "ai_lfm3_raw"})
+PERMITTED_NEG_SOURCES = frozenset({"ai_lfm3_raw"})
 
 
 def is_closed_llm_source(src: str) -> bool:
     low = src.strip().lower()
     return any(tok in low for tok in CLOSED_LLM_TOKENS)
+
+
+def validate_permitted_train_rows(rows: list[dict], permitted: frozenset[str] = PERMITTED_TRAIN_SOURCES) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for idx, r in enumerate(rows):
+        raw_src = r.get("source")
+        if raw_src is None or not str(raw_src).strip():
+            if int(r.get("label", -1)) == 1 and "human" in permitted:
+                src = "human"
+            else:
+                raise ValueError(f"missing source field in training row index={idx}")
+        else:
+            src = str(raw_src).strip().lower()
+        if is_closed_llm_source(src):
+            raise ValueError(f"closed-LLM source blocked in training row index={idx}: {src}")
+        if src not in permitted:
+            raise ValueError(f"unapproved source in training row index={idx}: {src}")
+        counts[src] = counts.get(src, 0) + 1
+    if not rows:
+        raise ValueError("training row set is empty")
+    return dict(sorted(counts.items()))
 OUT_DIR = Path(os.environ.get("LINSANG_OUT_DIR", "/content/out"))
 RAW_EVAL_PREDS = Path(os.environ.get("RAW_EVAL_PREDS", "/content/raw_lfm3_humanvoice_preds.jsonl"))
 CKPT_DIR = OUT_DIR / "humanpulse_v2_ckpt"
@@ -351,14 +374,15 @@ def main() -> None:
     # Strict zero-closed-LLM training firewall: exclude all Opus/Claude/GPT/Gemini/OpenAI/Anthropic rows.
     excluded_closed = sum(1 for r in h_train_rows if is_closed_llm_source(str(r.get("source", ""))))
     h_train_rows = [r for r in h_train_rows if not is_closed_llm_source(str(r.get("source", "")))]
-    assert not any(is_closed_llm_source(str(r.get("source", ""))) for r in h_train_rows), "closed-LLM leak in h_train_rows!"
+    validate_permitted_train_rows(h_train_rows, PERMITTED_TRAIN_SOURCES)
     print(f"[hp-v2] zero-closed-LLM filter: excluded={excluded_closed} remaining_h_train={len(h_train_rows)}", flush=True)
 
     # Strict unseen eval authors (exclude upstream @jacob_posel overlap).
     h_train_authors = {str(r["author"]) for r in h_train_rows}
     strict_eval_rows = [r for r in h_eval_rows if str(r["author"]) not in h_train_authors]
     strict_eval_authors = {str(r["author"]) for r in strict_eval_rows}
-    assert not ({str(r.get("author")) for r in w_train_rows} & strict_eval_authors), "writer_train overlaps unseen eval!"
+    if {str(r.get("author")) for r in w_train_rows} & strict_eval_authors:
+        raise ValueError("writer_train overlaps unseen eval authors")
 
     if NEG_OUT.exists() and NEG_OUT.stat().st_size > 0:
         lfm3_negs = load_jsonl(NEG_OUT)
@@ -366,7 +390,13 @@ def main() -> None:
     else:
         local_dir = get_lfm3_local_dir()
         lfm3_negs = generate_lfm3_train_negatives(w_train_rows, local_dir)
+    validate_permitted_train_rows(lfm3_negs, PERMITTED_NEG_SOURCES)
     combined_train = h_train_rows + lfm3_negs
+    train_source_counts = validate_permitted_train_rows(combined_train, PERMITTED_TRAIN_SOURCES)
+    zero_closed_verified = bool(train_source_counts) and all(
+        (not is_closed_llm_source(s)) and (s in PERMITTED_TRAIN_SOURCES)
+        for s in train_source_counts
+    )
 
     # Optionally load held-out Phase 2A raw LFM3 eval tweets filtered strictly to the 9 unseen authors.
     lfm3_eval_negs: list[dict] = []
@@ -483,15 +513,15 @@ def main() -> None:
         "base_model": DETECTOR_BASE,
         "dataset": DATASET_REPO,
         "excluded_closed_llm_train_rows": excluded_closed,
-        "zero_closed_llm_train_verified": True,
-        "train_source_counts": dict(sorted(Counter(str(r.get("source", "human" if int(r["label"]) == 1 else "ai")) for r in combined_train).items())),
+        "zero_closed_llm_train_verified": zero_closed_verified,
+        "train_source_counts": train_source_counts,
         "added_lfm3_raw_train_negs": len(lfm3_negs),
         "best_epoch": best_ep,
         "best_inner_val_auroc": round(best_auc, 6),
         "temperature": temp,
         "inner_val_threshold": best_thr,
         "strict_unseen_open_plus_lfm3": strict_open_plus_lfm3,
-        "strict_unseen_eval_244_zero_shot_opus": strict_res,
+        "strict_unseen_eval_244_mixed_incl_zero_shot_opus": strict_res,
         "strict_unseen_plus_lfm3_raw": combined_res,
         "lfm3_raw_eval_detection": lfm3_raw_stats,
         "epoch_history": history,
@@ -499,7 +529,7 @@ def main() -> None:
         "elapsed_seconds": round(time.time() - t0, 2),
     }
     METRICS_PATH.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-    print(f"[hp-v2] DONE open_plus_lfm3_auroc={strict_open_plus_lfm3['auroc']:.4f} strict244_zs_opus_auroc={strict_res['auroc']:.4f} lfm3_raw_catch={lfm3_raw_stats} elapsed={metrics['elapsed_seconds']}s", flush=True)
+    print(f"[hp-v2] DONE open_plus_lfm3_auroc={strict_open_plus_lfm3['auroc']:.4f} mixed_strict244_auroc={strict_res['auroc']:.4f} lfm3_raw_catch={lfm3_raw_stats} elapsed={metrics['elapsed_seconds']}s", flush=True)
 
 
 if __name__ == "__main__":

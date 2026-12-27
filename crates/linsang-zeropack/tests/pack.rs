@@ -194,7 +194,7 @@ fn resigned_invalid_directories() {
         (152, 3, Error::SizeMismatch),
         (192, 1, Error::Duplicate(ManifestJson)),
         (192, 0, Error::InvalidSectionType(0)),
-        (192, 7, Error::Missing(LoraGguf)),
+        (192, 7, Error::UnexpectedSection(ModuleKind::Tone, LuauScript)),
         (192, 2 | (2 << 32), Error::InvalidCompression(2)),
         (192, 2 | (1 << 32), Error::InvalidEncoding(LoraGguf)),
     ] {
@@ -456,5 +456,59 @@ fn safe_open_survives_external_mutation_and_install_validated_is_atomic() {
     assert_eq!(
         fs::read_to_string(tmp.0.join("packs/atom/active")).unwrap(),
         first.generation
+    );
+}
+
+#[test]
+fn unexpected_section_rejected_per_kind() {
+    let tmp = Temp::new();
+    // Model-agnostic Bridge MUST NOT carry a LoraGguf or ProbeHead section.
+    let mut bridge = ZeroPackWriter::new(ModuleKind::Bridge);
+    bridge.add_section(ManifestJson, Raw, b"{}").unwrap();
+    bridge.add_section(LuauScript, Raw, b"return").unwrap();
+    bridge.add_section(LoraGguf, Raw, b"sneaky").unwrap();
+    assert_eq!(
+        bridge.write(tmp.path()),
+        Err(Error::UnexpectedSection(ModuleKind::Bridge, LoraGguf))
+    );
+    // Knowledge MUST NOT carry a ProbeHead section.
+    let mut kb = ZeroPackWriter::new(ModuleKind::Knowledge);
+    kb.add_section(ManifestJson, Raw, b"{}").unwrap();
+    kb.add_section(MicroIndexDb, Raw, b"idx").unwrap();
+    kb.add_section(KbZstdBlocks, Zstd, b"blk").unwrap();
+    kb.add_section(ProbeHead, Raw, b"probe").unwrap();
+    assert_eq!(
+        kb.write(tmp.path()),
+        Err(Error::UnexpectedSection(ModuleKind::Knowledge, ProbeHead))
+    );
+    // Sense MUST NOT carry a LoraGguf section.
+    let mut sense = ZeroPackWriter::new(ModuleKind::Sense);
+    sense.add_section(ManifestJson, Raw, b"{}").unwrap();
+    sense.add_section(ExtraWeights, Raw, b"w").unwrap();
+    sense.add_section(LoraGguf, Raw, b"sneaky").unwrap();
+    assert_eq!(
+        sense.write(tmp.path()),
+        Err(Error::UnexpectedSection(ModuleKind::Sense, LoraGguf))
+    );
+}
+
+#[test]
+fn bounded_safe_open_rejects_bad_header_and_oversized_file() {
+    let tmp = Temp::new();
+    // Bad magic fails header pre-validation before allocating body bytes.
+    let mut bad = vec![0u8; 256];
+    bad[..8].copy_from_slice(b"BADMAGIC");
+    fs::write(tmp.path(), &bad).unwrap();
+    assert_eq!(
+        ZeroPackPack::open(tmp.path()).unwrap_err(),
+        Error::InvalidMagic
+    );
+    // Sparse file exceeding MAX_OWNED_PACK_BYTES is rejected before reading.
+    let sparse = tmp.0.join("sparse.lnsg");
+    let f = fs::File::create(&sparse).unwrap();
+    f.set_len(MAX_OWNED_PACK_BYTES + 64).unwrap();
+    assert_eq!(
+        ZeroPackPack::open(&sparse).unwrap_err(),
+        Error::FileTooLarge(MAX_OWNED_PACK_BYTES + 64)
     );
 }

@@ -85,7 +85,7 @@ Opaque backend-specific blobs (`PREFIX_FREEZE` KV snapshots and pre-compiled `ll
 | `5` | `Judge` | `.lnsg-judge` | `MANIFEST_JSON` + (`EXTRA_WEIGHTS` or `PROBE_HEAD`) | `EVAL_SUITE` | Yes for `PROBE_HEAD` |
 | `6` | `Language` | `.lnsg-lang` | `MANIFEST_JSON`, `LORA_GGUF` | `PROMPT_SYSTEM`, `EVAL_SUITE` | Yes |
 | `7` | `Bridge` | `.lnsg-bridge` | `MANIFEST_JSON`, `LUAU_SCRIPT` | `EVAL_SUITE` | No (`0`) |
-| `8` | `Tone` | `.lnsg-tone` | `MANIFEST_JSON`, `LORA_GGUF` | `EVAL_SUITE` | Yes |
+| `8` | `Tone` | `.lnsg-tone` | `MANIFEST_JSON`, `LORA_GGUF` | `PROMPT_SYSTEM`, `EVAL_SUITE` | Yes |
 
 ---
 

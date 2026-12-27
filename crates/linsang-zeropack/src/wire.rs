@@ -91,13 +91,31 @@ impl ModuleKind {
         }
     }
 
+    pub const fn optional_sections(self) -> &'static [SectionType] {
+        match self {
+            Self::Skill => &[PromptSystem, AssetsTar, LuauScript, EvalSuite],
+            Self::Knowledge => &[EvalSuite],
+            Self::Sense => &[LuauScript],
+            Self::Turbo => &[EvalSuite],
+            Self::Judge => &[ExtraWeights, ProbeHead, EvalSuite],
+            Self::Language => &[PromptSystem, EvalSuite],
+            Self::Bridge => &[EvalSuite],
+            Self::Tone => &[PromptSystem, EvalSuite],
+        }
+    }
+
     pub fn validate_sections(self, types: &[SectionType]) -> Result<(), Error> {
+        let req = self.required_sections();
+        let opt = self.optional_sections();
         for (i, &t) in types.iter().enumerate() {
             if types[..i].contains(&t) {
                 return Err(Error::Duplicate(t));
             }
+            if !req.contains(&t) && !opt.contains(&t) {
+                return Err(Error::UnexpectedSection(self, t));
+            }
         }
-        for &t in self.required_sections() {
+        for &t in req {
             if !types.contains(&t) {
                 return Err(Error::Missing(t));
             }
