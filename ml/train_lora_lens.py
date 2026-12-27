@@ -534,74 +534,94 @@ def main() -> None:
     del opt, scaler, sched
     torch.cuda.empty_cache()
 
-    # Stage 2: Reference-anchored DPO + RPO stabilizer
-    ref_lps = precompute_ref_lps(model, dpo_pairs, amp_dtype)
-    dpo_loss = run_dpo_epoch(model, dpo_pairs, ref_lps, lr_a=1.5e-5, lr_b=1.2e-4, beta=0.1, rpo_alpha=0.2, amp_dtype=amp_dtype, grad_accum=8)
-    post_dpo_val = eval_sft_loss(model, va_items, amp_dtype)
-    print(f"[lora:{args.lens}] DPO loss={dpo_loss:.4f} post_dpo_val_loss={post_dpo_val:.4f}", flush=True)
-    stage2_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if "lora_" in k}
+    stage1_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if "lora_" in k}
+    rl_pool = va_raw[:32]
+    stop_set = {eos_id} | ({tok.pad_token_id} if tok.pad_token_id is not None else set())
+    max_new = 512 if args.lens == "docvault" else (1280 if args.lens == "siteforge" else 128)
 
-    # Stage 3: On-policy self-play RLVR / rejection-sampled polish on 32 internal prompts
-    rlvr_info: dict[str, Any] = {"ran": False}
-    try:
+    hp_clf, hp_tok, hp_temp = None, None, 1.0
+    if args.lens == "humanvoice" and args.hp_ckpt.exists():
+        hp_tok = AutoTokenizer.from_pretrained(args.hp_ckpt)
+        hp_clf = AutoModelForSequenceClassification.from_pretrained(args.hp_ckpt).to("cuda").eval()
+        tmeta = args.hp_ckpt / "temperature.json"
+        if tmeta.exists():
+            hp_temp = float(json.loads(tmeta.read_text()).get("temperature", 1.0))
+
+    def score_rollout(text: str) -> bool:
+        if args.lens == "docvault":
+            return verify_docvault_py(text)
+        if args.lens == "siteforge":
+            return verify_siteforge_py(text)
+        if not hv_rubric.score_tweet(text)["clean_pass"]:
+            return False
+        if hv_rubric.distinct_2([text]) < 0.6:
+            return False
+        if hp_clf is not None and hp_tok is not None:
+            with torch.inference_mode():
+                enc = hp_tok([text], return_tensors="pt", truncation=True, max_length=256).to("cuda")
+                lg = hp_clf(**enc).logits.float().cpu().numpy()[0] / hp_temp
+                lg -= lg.max()
+                p_h = float(np.exp(lg[1]) / np.exp(lg).sum())
+            return p_h >= 0.5
+        return True
+
+    def rollout_once(sample_rows: list[tuple[list[int], list[int], dict]], temp: float, max_new_tok: int) -> list[str]:
         model.eval()
         model.config.use_cache = True
         if use_grad_ckpt:
             model.gradient_checkpointing_disable()
-        rl_pool = va_raw[:32]
-        stop_set = {eos_id} | ({tok.pad_token_id} if tok.pad_token_id is not None else set())
+        prompts = [build_prompt_str(tok, r["system"], r["prompt"]) for _, _, r in sample_rows]
+        outs = []
+        gen_bs = 8 if args.lens == "siteforge" else 16
+        for start in range(0, len(prompts), gen_bs):
+            chunk = prompts[start : start + gen_bs]
+            enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=args.max_seq_len).to("cuda")
+            plen = enc["input_ids"].shape[1]
+            with torch.inference_mode():
+                gen = model.generate(
+                    **enc, max_new_tokens=max_new_tok,
+                    do_sample=(temp > 0), temperature=(temp if temp > 0 else None), top_p=(0.95 if temp > 0 else None), top_k=None,
+                    use_cache=True, eos_token_id=[eos_id], pad_token_id=tok.pad_token_id,
+                )
+            for i in range(len(chunk)):
+                tl = gen[i, plen:].tolist()
+                while tl and tl[-1] in stop_set:
+                    tl.pop()
+                outs.append(strip_think(tok.decode(tl, skip_special_tokens=True)))
+        model.config.use_cache = False
+        if use_grad_ckpt:
+            model.gradient_checkpointing_enable()
+        return outs
 
-        hp_clf, hp_tok, hp_temp = None, None, 1.0
-        if args.lens == "humanvoice" and args.hp_ckpt.exists():
-            hp_tok = AutoTokenizer.from_pretrained(args.hp_ckpt)
-            hp_clf = AutoModelForSequenceClassification.from_pretrained(args.hp_ckpt).to("cuda").eval()
-            tmeta = args.hp_ckpt / "temperature.json"
-            if tmeta.exists():
-                hp_temp = float(json.loads(tmeta.read_text()).get("temperature", 1.0))
+    # Evaluate Stage 1 SFT before Stage 2 DPO for monotonic rollback protection.
+    s1_outs = rollout_once(rl_pool, temp=0.0, max_new_tok=max_new)
+    s1_pass = sum(1 for t in s1_outs if score_rollout(t))
+    print(f"[lora:{args.lens}] Stage 1 SFT pool pass={s1_pass}/{len(rl_pool)}", flush=True)
 
-        def score_rollout(text: str) -> bool:
-            if args.lens == "docvault":
-                return verify_docvault_py(text)
-            if args.lens == "siteforge":
-                return verify_siteforge_py(text)
-            if not hv_rubric.score_tweet(text)["clean_pass"]:
-                return False
-            if hv_rubric.distinct_2([text]) < 0.6:
-                return False
-            if hp_clf is not None and hp_tok is not None:
-                with torch.inference_mode():
-                    enc = hp_tok([text], return_tensors="pt", truncation=True, max_length=256).to("cuda")
-                    lg = hp_clf(**enc).logits.float().cpu().numpy()[0] / hp_temp
-                    lg -= lg.max()
-                    p_h = float(np.exp(lg[1]) / np.exp(lg).sum())
-                return p_h >= 0.5
-            return True
+    # Stage 2: Reference-anchored DPO + stronger RPO stabilizer with monotonic rollback guard
+    ref_lps = precompute_ref_lps(model, dpo_pairs, amp_dtype)
+    dpo_loss = run_dpo_epoch(model, dpo_pairs, ref_lps, lr_a=1e-5, lr_b=8e-5, beta=0.1, rpo_alpha=0.5, amp_dtype=amp_dtype, grad_accum=8)
+    post_dpo_val = eval_sft_loss(model, va_items, amp_dtype)
+    s2_outs = rollout_once(rl_pool, temp=0.0, max_new_tok=max_new)
+    s2_pass = sum(1 for t in s2_outs if score_rollout(t))
+    kept_stage2 = (s2_pass > s1_pass) or (s2_pass == s1_pass and post_dpo_val <= best_val * 1.15)
+    if kept_stage2:
+        print(f"[lora:{args.lens}] DPO KEPT loss={dpo_loss:.4f} post_dpo_val={post_dpo_val:.4f} pass={s1_pass}->{s2_pass}/{len(rl_pool)}", flush=True)
+        pre_outs, pre_pass = s2_outs, s2_pass
+        anchor_val = post_dpo_val
+        stage2_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if "lora_" in k}
+    else:
+        print(f"[lora:{args.lens}] DPO REVERTED (loss={dpo_loss:.4f} post_dpo_val={post_dpo_val:.4f} vs s1_val={best_val:.4f}, pass={s1_pass}->{s2_pass}/{len(rl_pool)})", flush=True)
+        model.load_state_dict(stage1_state, strict=False)
+        pre_outs, pre_pass = s1_outs, s1_pass
+        anchor_val = best_val
+        stage2_state = stage1_state
 
-        def rollout_once(sample_rows: list[tuple[list[int], list[int], dict]], temp: float, max_new: int) -> list[str]:
-            prompts = [build_prompt_str(tok, r["system"], r["prompt"]) for _, _, r in sample_rows]
-            outs = []
-            for start in range(0, len(prompts), 16):
-                chunk = prompts[start : start + 16]
-                enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=args.max_seq_len).to("cuda")
-                plen = enc["input_ids"].shape[1]
-                with torch.inference_mode():
-                    gen = model.generate(
-                        **enc, max_new_tokens=max_new,
-                        do_sample=(temp > 0), temperature=(temp if temp > 0 else None), top_p=(0.95 if temp > 0 else None), top_k=None,
-                        use_cache=True, eos_token_id=[eos_id], pad_token_id=tok.pad_token_id,
-                    )
-                for i in range(len(chunk)):
-                    tl = gen[i, plen:].tolist()
-                    while tl and tl[-1] in stop_set:
-                        tl.pop()
-                    outs.append(strip_think(tok.decode(tl, skip_special_tokens=True)))
-            return outs
-
-        max_new = 512 if args.lens == "docvault" else (896 if args.lens == "siteforge" else 128)
-        pre_outs = rollout_once(rl_pool, temp=0.0, max_new=max_new)
-        pre_pass = sum(1 for t in pre_outs if score_rollout(t))
+    # Stage 3: On-policy self-play RLVR / rejection-sampled polish on 32 internal prompts
+    rlvr_info: dict[str, Any] = {"ran": False}
+    try:
         pre_rate = pre_pass / max(1, len(rl_pool))
-        samp_outs = rollout_once(rl_pool, temp=0.4, max_new=max_new)
+        samp_outs = rollout_once(rl_pool, temp=0.4, max_new_tok=max_new)
 
         rl_pairs = []
         for (_, _, r), g_txt, s_txt in zip(rl_pool, pre_outs, samp_outs):
@@ -616,31 +636,28 @@ def main() -> None:
 
         rlvr_info = {"ran": True, "pool": len(rl_pool), "pre_pass": pre_pass, "pre_rate": round(pre_rate, 4), "failure_pairs": len(rl_pairs), "kept_stage3": False}
         if len(rl_pairs) >= 4:
+            model.config.use_cache = False
             if use_grad_ckpt:
                 model.gradient_checkpointing_enable()
-            model.config.use_cache = False
             rl_ref = precompute_ref_lps(model, rl_pairs, amp_dtype)
-            rl_loss = run_dpo_epoch(model, rl_pairs, rl_ref, lr_a=1e-5, lr_b=8e-5, beta=0.1, rpo_alpha=0.1, amp_dtype=amp_dtype, grad_accum=4)
-            model.eval()
-            model.config.use_cache = True
-            if use_grad_ckpt:
-                model.gradient_checkpointing_disable()
-            post_outs = rollout_once(rl_pool, temp=0.0, max_new=max_new)
+            rl_loss = run_dpo_epoch(model, rl_pairs, rl_ref, lr_a=1e-5, lr_b=8e-5, beta=0.1, rpo_alpha=0.5, amp_dtype=amp_dtype, grad_accum=4)
+            post_outs = rollout_once(rl_pool, temp=0.0, max_new_tok=max_new)
             post_pass = sum(1 for t in post_outs if score_rollout(t))
             post_rate = post_pass / max(1, len(rl_pool))
             post_val = eval_sft_loss(model, va_items, amp_dtype)
             rlvr_info.update({"rl_loss": round(rl_loss, 4), "post_pass": post_pass, "post_rate": round(post_rate, 4), "post_val_loss": round(post_val, 4)})
-            if post_rate > pre_rate or (post_rate == pre_rate and post_val < post_dpo_val):
+            if post_rate > pre_rate or (post_rate == pre_rate and post_val < anchor_val):
                 rlvr_info["kept_stage3"] = True
             else:
                 model.load_state_dict(stage2_state, strict=False)
         print(f"[lora:{args.lens}] RLVR {rlvr_info}", flush=True)
-        if hp_clf is not None:
-            del hp_clf
     except Exception as exc:
         print(f"[lora:{args.lens}] WARN RLVR skipped due to error: {exc}; keeping Stage 2 weights", flush=True)
         model.load_state_dict(stage2_state, strict=False)
         rlvr_info["error"] = str(exc)
+    finally:
+        if hp_clf is not None:
+            del hp_clf
 
     # Save PEFT adapter
     model.save_pretrained(peft_dir)
@@ -676,6 +693,9 @@ def main() -> None:
         "dpo_pairs": len(dpo_pairs),
         "dpo_loss": round(dpo_loss, 5),
         "post_dpo_val_loss": round(post_dpo_val, 5),
+        "s1_pass": s1_pass,
+        "s2_pass": s2_pass,
+        "kept_stage2": kept_stage2,
         "rlvr": rlvr_info,
         "gguf_file": gguf_out.name if gguf_out.exists() else None,
         "gguf_mb": round(gguf_mb, 2),

@@ -1,0 +1,98 @@
+{
+  "task": "P2-HUMANPULSE-V2",
+  "base_model": "answerdotai/ModernBERT-base",
+  "dataset": "poseljacob/tweet-human-vs-ai-v5",
+  "added_lfm3_raw_train_negs": 619,
+  "best_epoch": 4,
+  "best_inner_val_auroc": 0.927562,
+  "temperature": 3.042435,
+  "inner_val_threshold": 0.43,
+  "strict_unseen_eval_244": {
+    "n_rows": 244,
+    "auroc": 0.925714,
+    "f1": 0.756757,
+    "f1_at_inner_val_threshold": 0.767857,
+    "inner_val_threshold": 0.43,
+    "accuracy": 0.889344,
+    "precision": 0.724138,
+    "recall": 0.792453,
+    "brier": 0.082354,
+    "ece": 0.050994,
+    "confusion_matrix": {
+      "tn": 175,
+      "fp": 16,
+      "fn": 11,
+      "tp": 42
+    },
+    "per_source_auroc": {
+      "ai_opus_casual": 0.984003,
+      "ai_opus_std": 0.91582,
+      "ai_writer_v3": 0.901744,
+      "ai_writer_v4": 0.906372
+    }
+  },
+  "strict_unseen_plus_lfm3_raw": {
+    "n_rows": 297,
+    "auroc": 0.939839,
+    "f1": 0.75,
+    "f1_at_inner_val_threshold": 0.761062,
+    "inner_val_threshold": 0.43,
+    "accuracy": 0.905724,
+    "precision": 0.711864,
+    "recall": 0.792453,
+    "brier": 0.069097,
+    "ece": 0.04487,
+    "confusion_matrix": {
+      "tn": 227,
+      "fp": 17,
+      "fn": 11,
+      "tp": 42
+    },
+    "per_source_auroc": {
+      "ai_lfm3_raw": 0.990744,
+      "ai_opus_casual": 0.984003,
+      "ai_opus_std": 0.91582,
+      "ai_writer_v3": 0.901744,
+      "ai_writer_v4": 0.906372
+    }
+  },
+  "lfm3_raw_eval_detection": {
+    "n_unseen_raw_lfm3": 53,
+    "mean_p_human": 0.016677,
+    "caught_as_ai_rate_p_lt_0_5": 0.981132
+  },
+  "epoch_history": [
+    {
+      "epoch": 1,
+      "loss": 0.60278,
+      "val_auroc": 0.88286,
+      "val_f1": 0.60938
+    },
+    {
+      "epoch": 2,
+      "loss": 0.36709,
+      "val_auroc": 0.91233,
+      "val_f1": 0.64935
+    },
+    {
+      "epoch": 3,
+      "loss": 0.18535,
+      "val_auroc": 0.92747,
+      "val_f1": 0.7
+    },
+    {
+      "epoch": 4,
+      "loss": 0.0506,
+      "val_auroc": 0.92756,
+      "val_f1": 0.6875
+    },
+    {
+      "epoch": 5,
+      "loss": 0.00765,
+      "val_auroc": 0.92599,
+      "val_f1": 0.68333
+    }
+  ],
+  "artifact_tar_mb": 530.73,
+  "elapsed_seconds": 373.69
+}

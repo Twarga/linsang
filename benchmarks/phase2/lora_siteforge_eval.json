@@ -1,0 +1,53 @@
+{
+  "suite": "siteforge_gauntlet_50",
+  "gauntlet_path": "evals/siteforge_gauntlet_50.jsonl",
+  "preds_path": "lora_siteforge_preds.jsonl",
+  "total_count": 50,
+  "overall_verifier_pass_count": 33,
+  "overall_verifier_pass_rate": 0.66,
+  "overall_mean_verifier_score": 0.6770000004768372,
+  "generate": {
+    "count": 30,
+    "missing_count": 0,
+    "parse_valid_count": 20,
+    "parse_valid_rate": 0.6666666666666666,
+    "duplicate_key_errors": 0,
+    "compile_ok_count": 20,
+    "compile_ok_rate": 0.6666666666666666,
+    "verifier_pass_count": 19,
+    "verifier_pass_rate": 0.6333333333333333,
+    "required_blocks_all_count": 20,
+    "required_blocks_all_rate": 0.6666666666666666,
+    "mean_required_blocks_coverage": 0.6666666666666666,
+    "theme_match_count": 20,
+    "theme_match_rate": 0.6666666666666666,
+    "mean_verifier_score": 0.6616666674613952,
+    "mean_latency_ms": 9199.632666666668,
+    "mean_output_tokens": 888.4,
+    "error_codes": {
+      "low_accent_contrast": 1,
+      "strict_json_error": 10
+    }
+  },
+  "patch": {
+    "count": 20,
+    "missing_count": 0,
+    "parse_valid_count": 14,
+    "parse_valid_rate": 0.7,
+    "duplicate_key_errors": 0,
+    "apply_ok_count": 14,
+    "apply_ok_rate": 0.7,
+    "expected_op_match_count": 14,
+    "expected_op_match_rate": 0.7,
+    "untouched_ids_preserved_count": 14,
+    "untouched_ids_preserved_rate": 0.7,
+    "post_patch_verifier_pass_count": 14,
+    "post_patch_verifier_pass_rate": 0.7,
+    "mean_post_patch_verifier_score": 0.7,
+    "mean_latency_ms": 1230.27,
+    "mean_output_tokens": 95.5,
+    "error_codes": {
+      "strict_json_error": 6
+    }
+  }
+}

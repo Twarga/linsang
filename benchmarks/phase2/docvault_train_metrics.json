@@ -1,0 +1,47 @@
+{
+  "lens": "docvault",
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "in_proj",
+    "out_proj",
+    "w1",
+    "w2",
+    "w3"
+  ],
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "sft_train_rows": 2470,
+  "sft_val_rows": 130,
+  "sft_skipped_long": 0,
+  "sft_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.0079,
+      "val_loss": 9e-05
+    }
+  ],
+  "sft_best_val_loss": 9e-05,
+  "dpo_pairs": 300,
+  "dpo_loss": 0.24032,
+  "post_dpo_val_loss": 0.01129,
+  "rlvr": {
+    "ran": true,
+    "pool": 32,
+    "pre_pass": 25,
+    "pre_rate": 0.7812,
+    "failure_pairs": 7,
+    "kept_stage3": false,
+    "rl_loss": 0.691,
+    "post_pass": 25,
+    "post_rate": 0.7812,
+    "post_val_loss": 0.0113
+  },
+  "gguf_file": "docvault_lora_f16.gguf",
+  "gguf_mb": 30.74,
+  "elapsed_seconds": 1851.97
+}

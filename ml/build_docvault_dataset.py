@@ -110,7 +110,7 @@ def make_invoice(idx: int, rng: random.Random) -> tuple[str, dict[str, Any]]:
     subtotal = 0
     for _ in range(n_items):
         desc = rng.choice(ITEMS)
-        qty_milli = rng.choice([250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000])
+        qty_milli = rng.choice([250, 500, 500, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000])
         if is_credit:
             qty_milli = -qty_milli
         unit_cents = rng.randint(200, 35000)
@@ -320,13 +320,29 @@ def make_contract(idx: int, rng: random.Random) -> tuple[str, dict[str, Any]]:
 def corrupt_doc(gt: dict[str, Any], rng: random.Random) -> str:
     bad = json.loads(json.dumps(gt))
     raw = json.dumps(gt, ensure_ascii=False)
-    if gt["doc_type"] == "receipt" and any(it["quantity_milli"] >= 2000 for it in bad["items"]) and rng.random() < 0.65:
-        # Mirror exact Phase 2A bug: copying line_total_cents into unit_price_cents!
-        for it in bad["items"]:
-            if it["quantity_milli"] >= 2000:
-                it["unit_price_cents"] = it["line_total_cents"]
-                break
-        return json.dumps(bad, ensure_ascii=False)
+    if gt["doc_type"] == "invoice":
+        frac_items = [it for it in bad["line_items"] if 0 < it["quantity_milli"] < 1000]
+        if frac_items and rng.random() < 0.50:
+            # Mirror exact Loop 1 bug: extracting qty=0.500 as 5000 instead of 500!
+            frac_items[0]["quantity_milli"] *= 10
+            return json.dumps(bad, ensure_ascii=False)
+    if gt["doc_type"] == "receipt" and any(it["quantity_milli"] >= 2000 for it in bad["items"]):
+        r = rng.random()
+        if r < 0.50:
+            # Mirror exact Phase 2A bug: copying line_total_cents into unit_price_cents!
+            for it in bad["items"]:
+                if it["quantity_milli"] >= 2000:
+                    it["unit_price_cents"] = it["line_total_cents"]
+                    break
+            return json.dumps(bad, ensure_ascii=False)
+        if r < 0.80:
+            # Mirror exact Loop 1 POS division error: off-by-small-cents unit price!
+            for it in bad["items"]:
+                if it["quantity_milli"] >= 2000:
+                    delta = rng.choice([-10, -3, -2, 2, 3, 10])
+                    it["unit_price_cents"] = max(1, it["unit_price_cents"] + delta)
+                    break
+            return json.dumps(bad, ensure_ascii=False)
     mode = rng.randint(0, 4)
     if mode == 0:
         # Duplicate JSON key

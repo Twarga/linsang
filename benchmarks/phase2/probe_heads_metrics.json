@@ -1,0 +1,36 @@
+{
+  "task": "P2-PROBE-HEADS",
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "hidden_dim": 2048,
+  "route_probe": {
+    "file": "route_probe.lprb",
+    "bytes": 20587,
+    "labels": [
+      "siteforge_gen",
+      "siteforge_patch",
+      "docvault",
+      "humanvoice",
+      "general"
+    ],
+    "train_rows": 1000,
+    "val_rows": 250,
+    "val_accuracy": 1.0,
+    "val_macro_f1": 1.0,
+    "temperature": 0.25
+  },
+  "truth_probe": {
+    "file": "truth_probe.lprb",
+    "bytes": 8240,
+    "labels": [
+      "invalid",
+      "valid"
+    ],
+    "train_rows": 600,
+    "val_rows": 160,
+    "val_accuracy": 0.55625,
+    "val_auroc": 0.526797,
+    "temperature": 5.0
+  },
+  "total_bytes": 28827,
+  "elapsed_seconds": 152.93
+}

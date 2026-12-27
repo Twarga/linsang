@@ -8,6 +8,7 @@ HumanVoice LoRA head-to-head vs raw LFM3-1.7B using HumanPulse v2 + humanvoice_r
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -160,6 +161,12 @@ def score_hp_v2(texts: list[str], ckpt: Path, amp_dtype) -> list[float]:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="docvault,siteforge,humanvoice")
+    args = ap.parse_args()
+    targets = {x.strip() for x in args.only.split(",") if x.strip()}
+    print(f"[eval] targets={sorted(targets)}", flush=True)
+
     t0 = time.time()
     local_dir = get_lfm3_local_dir()
     amp_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
@@ -174,36 +181,45 @@ def main() -> None:
     if isinstance(im_end_id, int) and im_end_id >= 0 and im_end_id not in eos_ids:
         eos_ids.append(im_end_id)
 
-    # 1. DocVault 200
-    print("[eval] 1/3 DocVault LoRA on locked DocVault 200 ...", flush=True)
     base = AutoModelForCausalLM.from_pretrained(local_dir, dtype=amp_dtype, device_map="cuda", trust_remote_code=False).eval()
-    dv_model = PeftModel.from_pretrained(base, OUT_DIR / "docvault" / "peft").eval()
-    dv_rows = load_jsonl(EVALS_DIR / "docvault_gauntlet_200.jsonl")
-    dv_prompts = [format_chat(tok, DOCVAULT_SYSTEM, f"Extract this {r['doc_type']} into strict JSON matching the schema:\n\n{r['raw_text']}") for r in dv_rows]
-    dv_gens = gen_batch(dv_model, tok, dv_prompts, max_new=512, eos_ids=eos_ids, bs=16)
-    write_jsonl(OUT_DIR / "lora_docvault_preds.jsonl", [{"id": r["id"], "doc_type": r["doc_type"], **g} for r, g in zip(dv_rows, dv_gens)])
-    base = dv_model.unload()
-    del dv_model
-    torch.cuda.empty_cache()
+
+    # 1. DocVault 200
+    if "docvault" in targets:
+        print("[eval] 1/3 DocVault LoRA on locked DocVault 200 ...", flush=True)
+        dv_model = PeftModel.from_pretrained(base, OUT_DIR / "docvault" / "peft").eval()
+        dv_rows = load_jsonl(EVALS_DIR / "docvault_gauntlet_200.jsonl")
+        dv_prompts = [format_chat(tok, DOCVAULT_SYSTEM, f"Extract this {r['doc_type']} into strict JSON matching the schema:\n\n{r['raw_text']}") for r in dv_rows]
+        dv_gens = gen_batch(dv_model, tok, dv_prompts, max_new=512, eos_ids=eos_ids, bs=16)
+        write_jsonl(OUT_DIR / "lora_docvault_preds.jsonl", [{"id": r["id"], "doc_type": r["doc_type"], **g} for r, g in zip(dv_rows, dv_gens)])
+        base = dv_model.unload()
+        del dv_model
+        torch.cuda.empty_cache()
 
     # 2. SiteForge 50
-    print("[eval] 2/3 SiteForge LoRA on locked SiteForge 50 ...", flush=True)
-    sf_model = PeftModel.from_pretrained(base, OUT_DIR / "siteforge" / "peft").eval()
-    sf_rows = load_jsonl(EVALS_DIR / "siteforge_gauntlet_50.jsonl")
-    sf_gen_r = [r for r in sf_rows if r["mode"] == "generate"]
-    sf_pat_r = [r for r in sf_rows if r["mode"] == "patch"]
-    sf_gen_p = [format_chat(tok, SITEFORGE_GEN_SYSTEM, f"Prompt: {r['prompt']}\nRequired blocks: {json.dumps(r['required_blocks'])}\nTheme target: {json.dumps(r['theme_target'])}\nReturn strict SiteDocument JSON only.") for r in sf_gen_r]
-    sf_pat_p = [format_chat(tok, SITEFORGE_PATCH_SYSTEM, f"base_revision: {r['base_revision']}\nstarting_live_ids: {json.dumps(r['starting_live_ids'])}\ntarget_id: {r['target_id']}\ninstruction: {r['instruction']}\nReturn strict DeltaLock PatchBatch JSON only.") for r in sf_pat_r]
-    sf_gen_o = gen_batch(sf_model, tok, sf_gen_p, max_new=1024, eos_ids=eos_ids, bs=8)
-    sf_pat_o = gen_batch(sf_model, tok, sf_pat_p, max_new=384, eos_ids=eos_ids, bs=16)
-    sf_by_id = {r["id"]: {"id": r["id"], "mode": "generate", **g} for r, g in zip(sf_gen_r, sf_gen_o)}
-    sf_by_id.update({r["id"]: {"id": r["id"], "mode": "patch", **g} for r, g in zip(sf_pat_r, sf_pat_o)})
-    write_jsonl(OUT_DIR / "lora_siteforge_preds.jsonl", [sf_by_id[r["id"]] for r in sf_rows])
-    base = sf_model.unload()
-    del sf_model
-    torch.cuda.empty_cache()
+    if "siteforge" in targets:
+        print("[eval] 2/3 SiteForge LoRA on locked SiteForge 50 ...", flush=True)
+        sf_model = PeftModel.from_pretrained(base, OUT_DIR / "siteforge" / "peft").eval()
+        sf_rows = load_jsonl(EVALS_DIR / "siteforge_gauntlet_50.jsonl")
+        sf_gen_r = [r for r in sf_rows if r["mode"] == "generate"]
+        sf_pat_r = [r for r in sf_rows if r["mode"] == "patch"]
+        sf_gen_p = [format_chat(tok, SITEFORGE_GEN_SYSTEM, f"Prompt: {r['prompt']}\nRequired blocks: {json.dumps(r['required_blocks'])}\nTheme target: {json.dumps(r['theme_target'])}\nReturn strict SiteDocument JSON only.") for r in sf_gen_r]
+        sf_pat_p = [format_chat(tok, SITEFORGE_PATCH_SYSTEM, f"base_revision: {r['base_revision']}\nstarting_live_ids: {json.dumps(r['starting_live_ids'])}\ntarget_id: {r['target_id']}\ninstruction: {r['instruction']}\nReturn strict DeltaLock PatchBatch JSON only.") for r in sf_pat_r]
+        sf_gen_o = gen_batch(sf_model, tok, sf_gen_p, max_new=1408, eos_ids=eos_ids, bs=8)
+        sf_pat_o = gen_batch(sf_model, tok, sf_pat_p, max_new=384, eos_ids=eos_ids, bs=16)
+        sf_by_id = {r["id"]: {"id": r["id"], "mode": "generate", **g} for r, g in zip(sf_gen_r, sf_gen_o)}
+        sf_by_id.update({r["id"]: {"id": r["id"], "mode": "patch", **g} for r, g in zip(sf_pat_r, sf_pat_o)})
+        write_jsonl(OUT_DIR / "lora_siteforge_preds.jsonl", [sf_by_id[r["id"]] for r in sf_rows])
+        base = sf_model.unload()
+        del sf_model
+        torch.cuda.empty_cache()
 
     # 3. HumanVoice 71
+    if "humanvoice" not in targets:
+        del base
+        torch.cuda.empty_cache()
+        print(f"[eval] DONE targets={sorted(targets)} elapsed={round(time.time() - t0, 2)}s", flush=True)
+        return
+
     print("[eval] 3/3 HumanVoice LoRA on writer_eval_v5.jsonl ...", flush=True)
     hv_model = PeftModel.from_pretrained(base, OUT_DIR / "humanvoice" / "peft").eval()
     w_eval = load_jsonl(hf_hub_download(VOICE_REPO, "writer_eval_v5.jsonl", repo_type="dataset"))

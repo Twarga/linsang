@@ -1,0 +1,96 @@
+{
+  "suite": "docvault_gauntlet_200",
+  "gauntlet_path": "evals/docvault_gauntlet_200.jsonl",
+  "preds_path": "lora_docvault_preds.jsonl",
+  "overall": {
+    "count": 200,
+    "missing_count": 0,
+    "parse_valid_count": 191,
+    "parse_valid_rate": 0.955,
+    "duplicate_key_errors": 0,
+    "verifier_pass_count": 163,
+    "verifier_pass_rate": 0.815,
+    "math_consistent_count": 163,
+    "math_consistent_rate": 0.815,
+    "exact_type_match_count": 191,
+    "exact_type_match_rate": 0.955,
+    "mean_field_accuracy": 0.9507142859697342,
+    "mean_line_item_f1": 0.8904166673123837,
+    "mean_composite_score": 0.9062380942702294,
+    "mean_latency_ms": 1137.4008000000017,
+    "mean_output_tokens": 186.49,
+    "error_codes": {
+      "deltalock_reject": 5,
+      "line_math_mismatch": 32,
+      "schema_or_json_parse": 4,
+      "total_mismatch": 8
+    }
+  },
+  "by_doc_type": {
+    "contract_summary": {
+      "count": 40,
+      "missing_count": 0,
+      "parse_valid_count": 40,
+      "parse_valid_rate": 1.0,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 40,
+      "verifier_pass_rate": 1.0,
+      "math_consistent_count": 40,
+      "math_consistent_rate": 1.0,
+      "exact_type_match_count": 40,
+      "exact_type_match_rate": 1.0,
+      "mean_field_accuracy": 0.9964285716414452,
+      "mean_line_item_f1": 1.0,
+      "mean_composite_score": 0.9983928561210632,
+      "mean_latency_ms": 808.044,
+      "mean_output_tokens": 130.85,
+      "error_codes": {}
+    },
+    "invoice": {
+      "count": 100,
+      "missing_count": 0,
+      "parse_valid_count": 94,
+      "parse_valid_rate": 0.94,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 80,
+      "verifier_pass_rate": 0.8,
+      "math_consistent_count": 80,
+      "math_consistent_rate": 0.8,
+      "exact_type_match_count": 94,
+      "exact_type_match_rate": 0.94,
+      "mean_field_accuracy": 0.94,
+      "mean_line_item_f1": 0.861666667163372,
+      "mean_composite_score": 0.8876666653156281,
+      "mean_latency_ms": 1308.7324000000026,
+      "mean_output_tokens": 219.25,
+      "error_codes": {
+        "deltalock_reject": 2,
+        "line_math_mismatch": 19,
+        "schema_or_json_parse": 4
+      }
+    },
+    "receipt": {
+      "count": 60,
+      "missing_count": 0,
+      "parse_valid_count": 57,
+      "parse_valid_rate": 0.95,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 43,
+      "verifier_pass_rate": 0.7166666666666667,
+      "math_consistent_count": 43,
+      "math_consistent_rate": 0.7166666666666667,
+      "exact_type_match_count": 57,
+      "exact_type_match_rate": 0.95,
+      "mean_field_accuracy": 0.9380952388048172,
+      "mean_line_item_f1": 0.8652777791023254,
+      "mean_composite_score": 0.8757539679606755,
+      "mean_latency_ms": 1071.4193333333342,
+      "mean_output_tokens": 168.98333333333332,
+      "error_codes": {
+        "deltalock_reject": 3,
+        "line_math_mismatch": 13,
+        "total_mismatch": 8
+      }
+    }
+  }
+}
