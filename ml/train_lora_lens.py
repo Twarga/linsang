@@ -312,7 +312,7 @@ def main() -> None:
     ap.add_argument("--hp-ckpt", type=Path, default=Path("/content/out/humanpulse_v2_ckpt"))
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--max-seq-len", type=int, default=1024)
-    ap.add_argument("--max-dpo-pairs", type=int, default=600)
+    ap.add_argument("--max-dpo-pairs", type=int, default=300)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -386,8 +386,11 @@ def main() -> None:
         local_dir, dtype=amp_dtype, device_map="cuda", trust_remote_code=False
     )
     base.config.use_cache = False
-    base.gradient_checkpointing_enable()
-    base.enable_input_require_grads()
+    use_grad_ckpt = (amp_dtype == torch.float16 and args.max_seq_len > 1024)
+    if use_grad_ckpt:
+        base.gradient_checkpointing_enable()
+        base.enable_input_require_grads()
+    print(f"[lora:{args.lens}] use_grad_ckpt={use_grad_ckpt}", flush=True)
     lora_cfg = LoraConfig(
         r=16,
         lora_alpha=32,
@@ -485,13 +488,14 @@ def main() -> None:
     print(f"[lora:{args.lens}] DPO loss={dpo_loss:.4f} post_dpo_val_loss={post_dpo_val:.4f}", flush=True)
     stage2_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if "lora_" in k}
 
-    # Stage 3: On-policy self-play RLVR / rejection-sampled polish on 64 internal prompts
+    # Stage 3: On-policy self-play RLVR / rejection-sampled polish on 32 internal prompts
     rlvr_info: dict[str, Any] = {"ran": False}
     try:
         model.eval()
         model.config.use_cache = True
-        model.gradient_checkpointing_disable()
-        rl_pool = va_raw[:64]
+        if use_grad_ckpt:
+            model.gradient_checkpointing_disable()
+        rl_pool = va_raw[:32]
         stop_set = {eos_id} | ({tok.pad_token_id} if tok.pad_token_id is not None else set())
 
         hp_clf, hp_tok, hp_temp = None, None, 1.0
@@ -559,13 +563,15 @@ def main() -> None:
 
         rlvr_info = {"ran": True, "pool": len(rl_pool), "pre_pass": pre_pass, "pre_rate": round(pre_rate, 4), "failure_pairs": len(rl_pairs), "kept_stage3": False}
         if len(rl_pairs) >= 4:
-            model.gradient_checkpointing_enable()
+            if use_grad_ckpt:
+                model.gradient_checkpointing_enable()
             model.config.use_cache = False
             rl_ref = precompute_ref_lps(model, rl_pairs, amp_dtype)
             rl_loss = run_dpo_epoch(model, rl_pairs, rl_ref, lr_a=1e-5, lr_b=8e-5, beta=0.1, rpo_alpha=0.1, amp_dtype=amp_dtype, grad_accum=4)
             model.eval()
             model.config.use_cache = True
-            model.gradient_checkpointing_disable()
+            if use_grad_ckpt:
+                model.gradient_checkpointing_disable()
             post_outs = rollout_once(rl_pool, temp=0.0, max_new=max_new)
             post_pass = sum(1 for t in post_outs if score_rollout(t))
             post_rate = post_pass / max(1, len(rl_pool))
