@@ -1,0 +1,15 @@
+[package]
+name = "linsang-docvault"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Strict integer fixed-point document extraction schemas, deterministic DocVerifier, RLVR ground-truth scorer, and formula-safe CSV export for Linsang."
+
+[dependencies]
+linsang-deltalock = { path = "../linsang-deltalock" }
+blake3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

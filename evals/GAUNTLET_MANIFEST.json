@@ -1,0 +1,20 @@
+{
+  "files": {
+    "docvault_gauntlet_200.jsonl": {
+      "bytes": 182250,
+      "count": 200,
+      "sha256": "0ceaa99acf314bd9177ed42d67a60c2e2ea3b06b2911d5b1669f8a5be8af6905"
+    },
+    "humanvoice_protocol.json": {
+      "bytes": 689,
+      "holdout_unseen_authors": 327,
+      "sha256": "22e4bc2de37306c2ff06faf96999f7d869d788414272e516d2c895dae5a886e0"
+    },
+    "siteforge_gauntlet_50.jsonl": {
+      "bytes": 26399,
+      "count": 50,
+      "sha256": "6cc5fa0ee0bde157c1857f7decf7b857371c7b099ee910b9be366725072135d6"
+    }
+  },
+  "seed": "0x20261227"
+}

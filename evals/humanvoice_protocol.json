@@ -1,0 +1,28 @@
+{
+  "dataset": "poseljacob/tweet-human-vs-ai-v5",
+  "metrics": {
+    "humanpulse_detector": [
+      "auroc",
+      "f1",
+      "ece_calibration"
+    ],
+    "humanvoice_writer": [
+      "blind_humanpulse_win_rate_vs_raw_lfm3",
+      "distinct_2_ngram_diversity",
+      "max_train_5gram_overlap_ratio"
+    ]
+  },
+  "pass_gates": {
+    "humanpulse_min_auroc": 0.9,
+    "humanpulse_min_f1": 0.85,
+    "humanvoice_min_win_rate_vs_raw": 0.7,
+    "max_train_5gram_overlap_ratio": 0.05
+  },
+  "protocol_version": 1,
+  "split_rule": {
+    "holdout_unseen_authors": 327,
+    "method": "sha256_author_id_rank",
+    "salt": "linsang-humanvoice-v1-2026",
+    "zero_author_overlap_enforced": true
+  }
+}
