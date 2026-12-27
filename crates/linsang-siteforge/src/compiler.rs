@@ -40,6 +40,7 @@ pub fn sanitize_url(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
     if trimmed.is_empty()
         || trimmed.starts_with("//")
+        || trimmed.contains('\\')
         || trimmed.bytes().any(|b| b < 0x20 || b == 0x7F)
     {
         return None;
@@ -356,10 +357,12 @@ pre {{ margin: 0; padding: 20px; overflow-x: auto; font-family: var(--font-mono)
 .step-num {{ font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; margin-bottom: 12px; }}
 .cmp-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }}
 .cmp-list {{ margin: 16px 0 0; padding-left: 18px; color: var(--ink-2); display: flex; flex-direction: column; gap: 8px; }}
-.quote-block {{ max-width: 720px; }}
+.quote-inner {{ max-width: 720px; }}
 .quote-text {{ font-family: var(--font-display); font-size: 28px; line-height: 1.3; font-weight: 400; color: var(--ink); margin: 0 0 20px; }}
 .quote-meta {{ font-size: 14px; color: var(--ink-3); }}
 .pricing-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }}
+.pricing-grid .card {{ display: flex; flex-direction: column; }}
+.pricing-grid .btn {{ margin-top: auto; align-self: flex-start; }}
 .plan-price {{ font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); margin: 12px 0 4px; }}
 .plan-period {{ font-size: 13px; color: var(--ink-3); margin-bottom: 16px; }}
 .plan-list {{ margin: 16px 0 24px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2); }}
@@ -733,7 +736,7 @@ fn render_block(out: &mut String, id: &str, spec: &BlockSpec) {
         } => {
             let _ = write!(
                 out,
-                "<section id=\"{safe_id}\" class=\"section\"><div class=\"shell quote-block\"><blockquote class=\"quote-text\">{}</blockquote><div class=\"quote-meta\">{} · {}</div></div></section>",
+                "<section id=\"{safe_id}\" class=\"section\"><div class=\"shell\"><div class=\"quote-inner\"><blockquote class=\"quote-text\">{}</blockquote><div class=\"quote-meta\">{} · {}</div></div></div></section>",
                 escape_html(quote),
                 escape_html(author),
                 escape_html(role),

@@ -34,7 +34,7 @@ impl Default for PatchLimits {
 /// Bounded retry policy enforcing `max_retries <= 2`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryPolicy {
-    pub max_retries: usize,
+    max_retries: usize,
 }
 
 impl Default for RetryPolicy {
@@ -54,6 +54,11 @@ impl RetryPolicy {
             )));
         }
         Ok(Self { max_retries })
+    }
+
+    /// Return the validated retry limit (`<= 2`).
+    pub fn max_retries(&self) -> usize {
+        self.max_retries
     }
 }
 

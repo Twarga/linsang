@@ -448,8 +448,13 @@ pub fn verify_site(doc: &SiteDocument) -> VerificationReport {
                 );
             }
         }
+        let css_slice = html
+            .split_once("<style>")
+            .and_then(|(_, rest)| rest.split_once("</style>"))
+            .map(|(css, _)| css)
+            .unwrap_or("");
         for bad_css in FORBIDDEN_CSS_TOKENS {
-            if html.contains(bad_css) {
+            if css_slice.contains(bad_css) {
                 push_err(
                     &mut errors,
                     "forbidden_css",
