@@ -1,0 +1,55 @@
+{
+  "suite": "siteforge_gauntlet_50",
+  "gauntlet_path": "evals/siteforge_gauntlet_50.jsonl",
+  "preds_path": "tlab:~/linsang-artifacts/phase2a/raw_lfm3_siteforge_preds.jsonl",
+  "total_count": 50,
+  "overall_verifier_pass_count": 2,
+  "overall_verifier_pass_rate": 0.04,
+  "overall_mean_verifier_score": 0.04,
+  "generate": {
+    "count": 30,
+    "missing_count": 0,
+    "parse_valid_count": 0,
+    "parse_valid_rate": 0.0,
+    "duplicate_key_errors": 0,
+    "compile_ok_count": 0,
+    "compile_ok_rate": 0.0,
+    "verifier_pass_count": 0,
+    "verifier_pass_rate": 0.0,
+    "required_blocks_all_count": 0,
+    "required_blocks_all_rate": 0.0,
+    "mean_required_blocks_coverage": 0.0,
+    "theme_match_count": 0,
+    "theme_match_rate": 0.0,
+    "mean_verifier_score": 0.0,
+    "mean_latency_ms": 2450.301333333334,
+    "mean_output_tokens": 754.7,
+    "error_codes": {
+      "schema_or_json_parse": 30
+    }
+  },
+  "patch": {
+    "count": 20,
+    "missing_count": 0,
+    "parse_valid_count": 18,
+    "parse_valid_rate": 0.9,
+    "duplicate_key_errors": 6,
+    "apply_ok_count": 2,
+    "apply_ok_rate": 0.1,
+    "expected_op_match_count": 2,
+    "expected_op_match_rate": 0.1,
+    "untouched_ids_preserved_count": 2,
+    "untouched_ids_preserved_rate": 0.1,
+    "post_patch_verifier_pass_count": 2,
+    "post_patch_verifier_pass_rate": 0.1,
+    "mean_post_patch_verifier_score": 0.1,
+    "mean_latency_ms": 1161.37,
+    "mean_output_tokens": 152.75,
+    "error_codes": {
+      "duplicate_key": 6,
+      "missing_target": 4,
+      "patch_apply_error": 6,
+      "strict_json_error": 2
+    }
+  }
+}

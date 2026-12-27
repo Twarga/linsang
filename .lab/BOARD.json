@@ -98,13 +98,13 @@
       "phase": 2,
       "title": "Benchmark raw LFM3-1.7B baseline on Colab L4 across locked gauntlets",
       "category": "ml_train",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "colab",
       "critic": "tlab",
       "real_bar": "Reproducible baseline JSON scores saved with exact CU burn logged",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "TOS firewall: colab/tlab only."
+      "notes": "Clean raw LFM3-1.7B zero-shot baselines (native transformers 5.24.1, use_cache=True, fp16 T4, bs=16, sanity probes 100% PASS, 0.11 CU): DocVault200 parse=193/200 (96.5%), pass=113/200 (56.5%, contract 40/40, invoice 73/100, receipt 0/60), composite=0.7421. SiteForge50 pass=2/50 (4.0%: gen 0/30 schema_or_json_parse, patch 2/20 with 6 duplicate_key caught by DeltaLock). HumanVoice71 raw p_human=0.7401 (strict53 0.7306 vs human 0.7804), distinct_2=0.9003, 5gram_overlap=0.0 (shows HumanPulse v1 needs LFM3 hard negatives in Phase 2B!). Archived 3 pred JSONLs to tlab."
     },
     {
       "id": "P2-HUMANPULSE",

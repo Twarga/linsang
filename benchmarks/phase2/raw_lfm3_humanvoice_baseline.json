@@ -1,0 +1,47 @@
+{
+  "run_meta": {
+    "transformers": "5.24.1",
+    "native": true,
+    "use_cache": true,
+    "batch_size": 16,
+    "dtype": "torch.float16",
+    "gpu": "Tesla T4"
+  },
+  "suite": "humanvoice_writer_eval_v5",
+  "model": "LiquidAI/LFM3-1.7B",
+  "enable_thinking": false,
+  "decoding": "greedy",
+  "n_eval": 71,
+  "n_eval_authors": 10,
+  "overlap_authors_with_writer_train": [
+    "@jacob_posel"
+  ],
+  "strict_unseen_subset": {
+    "n_eval": 53,
+    "raw_lfm3_mean_p_human": 0.730589,
+    "real_human_mean_p_human": 0.780366,
+    "raw_lfm3_pass_rate_p_ge_0_5": 0.773585
+  },
+  "raw_lfm3": {
+    "mean_p_human": 0.740146,
+    "median_p_human": 0.906279,
+    "pass_rate_p_ge_0_5": 0.774648,
+    "distinct_2": 0.900335,
+    "train_5gram_overlap": {
+      "mean_5gram_overlap_ratio": 0.0,
+      "max_5gram_overlap_ratio": 0.0,
+      "tweets_with_any_5gram_hit": 0,
+      "n_tweets": 71
+    },
+    "mean_output_tokens": 74.92,
+    "mean_latency_ms": 353.58
+  },
+  "real_human_targets": {
+    "mean_p_human": 0.732795,
+    "median_p_human": 0.879597,
+    "pass_rate_p_ge_0_5": 0.774648,
+    "distinct_2": 0.924051
+  },
+  "human_gap_p_human": -0.007351,
+  "elapsed_seconds": 364.22
+}
