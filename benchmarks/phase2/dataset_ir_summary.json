@@ -1,0 +1,143 @@
+{
+  "task": "P2-DATA-IR",
+  "compute_units_spent": 0.0,
+  "tos_compliance": "MIT/Apache-2.0 open data + pure-Rust deterministic verifiers; zero Gemini/OpenAI/Claude outputs",
+  "siteforge": {
+    "source": {
+      "source_dataset": "KalnRangelov/landing-page-training-data",
+      "source_license": "MIT",
+      "source_split_used": "train_only",
+      "parsed_source_rows": 500,
+      "disjoint_domain_count": 60,
+      "gauntlet_overlap_count": 0,
+      "candidate_sft_gen": 1500,
+      "candidate_sft_patch": 800,
+      "dpo_pairs": 450
+    },
+    "sft_verified": {
+      "suite": "siteforge_dataset",
+      "total_rows": 2300,
+      "passed_rows": 2300,
+      "rejected_rows": 0,
+      "pass_rate": 1.0,
+      "generate_passed": 1500,
+      "generate_rejected": 0,
+      "patch_passed": 800,
+      "patch_rejected": 0,
+      "block_kind_counts": {
+        "architecture_diagram": 386,
+        "benchmark_table": 384,
+        "changelog_feed": 384,
+        "code_showcase": 384,
+        "comparison_split": 385,
+        "cta_band": 1500,
+        "faq_accordion": 385,
+        "feature_asymmetric": 384,
+        "feature_grid": 384,
+        "footer_minimal": 1500,
+        "hero_editorial": 750,
+        "hero_split": 750,
+        "logo_bar": 385,
+        "metric_strip": 385,
+        "nav_quiet": 1500,
+        "pricing_tiers": 385,
+        "testimonial_quote": 384,
+        "workflow_steps": 385
+      },
+      "patch_op_counts": {
+        "insert_after": 160,
+        "move": 160,
+        "remove": 160,
+        "set_meta": 160,
+        "update": 160
+      },
+      "reject_reasons": {}
+    },
+    "dpo_chosen_pass_rate": 1.0,
+    "dpo_rejected_pass_rate": 0.0
+  },
+  "docvault": {
+    "source": {
+      "seed": "0x2026d0c1",
+      "optional_liquid_dataset": {
+        "available": false,
+        "source": "LiquidAI/structured-extraction",
+        "note": "pyarrow not installed locally; generated multi-template fixed-point dataset directly"
+      },
+      "candidate_invoices": 1050,
+      "candidate_receipts": 950,
+      "receipts_unit_price_omitted_pos": 713,
+      "receipts_unit_price_omitted_ratio": 0.7505,
+      "candidate_contracts": 600,
+      "dpo_pairs": 450,
+      "gauntlet_raw_overlap": 0,
+      "gauntlet_invoice_number_overlap": 0
+    },
+    "sft_verified": {
+      "suite": "docvault_dataset",
+      "total_rows": 2600,
+      "passed_rows": 2600,
+      "rejected_rows": 0,
+      "pass_rate": 1.0,
+      "by_doc_type_passed": {
+        "contract_summary": 600,
+        "invoice": 1050,
+        "receipt": 950
+      },
+      "by_doc_type_rejected": {},
+      "reject_reasons": {}
+    },
+    "dpo_chosen_pass_rate": 1.0,
+    "dpo_rejected_pass_rate": 0.0
+  },
+  "humanvoice": {
+    "source_dataset": "poseljacob/tweet-human-vs-ai-v5",
+    "source_license": "MIT",
+    "sft_rows": 619,
+    "dpo_pairs": 1907,
+    "dpo_rejected_source_counts": {
+      "ai_opus_casual": 362,
+      "ai_opus_std": 307,
+      "ai_writer_v3": 619,
+      "ai_writer_v4": 619
+    },
+    "strict_unseen_eval_authors_count": 9,
+    "strict_unseen_overlap_with_train": 0,
+    "rubric_audit": {
+      "raw_lfm3_phase2a": {
+        "n_tweets": 71,
+        "clean_pass_rate": 0.0282,
+        "spark_prefix_leak_rate": 0.3662,
+        "mean_emoji_count": 0.8732,
+        "mean_hashtag_count": 3.3662,
+        "pct_with_hashtag_spam_ge2": 0.9296,
+        "mean_em_dash_count": 1.0,
+        "mean_exclamation_count": 0.3521,
+        "mean_char_len": 298.03,
+        "distinct_2": 0.9003,
+        "train_5gram_overlap": {
+          "mean_5gram_overlap_ratio": 0.0,
+          "max_5gram_overlap_ratio": 0.0,
+          "tweets_with_any_5gram_hit": 0
+        }
+      },
+      "real_human_eval_71": {
+        "n_tweets": 71,
+        "clean_pass_rate": 0.8873,
+        "spark_prefix_leak_rate": 0.0,
+        "mean_emoji_count": 0.0423,
+        "mean_hashtag_count": 0.0,
+        "pct_with_hashtag_spam_ge2": 0.0,
+        "mean_em_dash_count": 0.0,
+        "mean_exclamation_count": 0.0282,
+        "mean_char_len": 185.66,
+        "distinct_2": 0.9241,
+        "train_5gram_overlap": {
+          "mean_5gram_overlap_ratio": 0.0,
+          "max_5gram_overlap_ratio": 0.0,
+          "tweets_with_any_5gram_hit": 0
+        }
+      }
+    }
+  }
+}

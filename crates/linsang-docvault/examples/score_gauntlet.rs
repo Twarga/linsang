@@ -268,10 +268,15 @@ fn main() {
         }
     }
 
+    let preds_display = std::path::Path::new(preds_path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(preds_path)
+        .to_string();
     let summary = GauntletSummary {
         suite: "docvault_gauntlet_200",
         gauntlet_path: gauntlet_path.clone(),
-        preds_path: preds_path.clone(),
+        preds_path: preds_display,
         overall: overall.summarize(),
         by_doc_type: by_type
             .into_iter()

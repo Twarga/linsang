@@ -124,13 +124,13 @@
       "phase": 2,
       "title": "Convert open HF landing-page datasets into SiteForge IR + DeltaLock traces on Colab L4",
       "category": "ml_data",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "colab",
       "critic": "tlab",
       "real_bar": "1,500+ Rust-SiteVerifier-passing pages & surgical patch traces from Apache/MIT open data",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "TOS firewall: zero Gemini/OpenAI/Claude outputs."
+      "notes": "0.00 CU deterministic open-source data factory: SiteForge 2300/2300 (100%, 1500 gen + 800 patch, all 18 blocks & 5 ops, 500 KalnRangelov MIT train rows, 0 overlap) + DPO 450 (100% chosen/0% rej); DocVault 2600/2600 (100%, 1050 inv + 950 rec [75.1% POS unit-price-omitted] + 600 con, 0 overlap) + DPO 450 (100% chosen/0% rej); HumanVoice 619 SFT + 1907 DPO (MIT, 0 overlap vs 9 strict unseen authors). Rubric audit: raw LFM3 clean_pass=2.8% vs human 88.7% (hashtag spam 93.0% vs 0%, spark leak 36.6% vs 0%). Archived to tlab."
     },
     {
       "id": "P2-LORAS-PROBES",

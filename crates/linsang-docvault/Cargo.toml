@@ -17,3 +17,7 @@ thiserror = { workspace = true }
 [[example]]
 name = "docvault_score_gauntlet"
 path = "examples/score_gauntlet.rs"
+
+[[example]]
+name = "docvault_verify_dataset"
+path = "examples/verify_dataset.rs"

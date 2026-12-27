@@ -619,10 +619,15 @@ fn main() {
     let total_denom = total_count.max(1) as f64;
     let overall_pass = gen.verifier_pass_count + pat.post_patch_verifier_pass_count;
 
+    let preds_display = std::path::Path::new(preds_path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(preds_path)
+        .to_string();
     let summary = SiteForgeSummary {
         suite: "siteforge_gauntlet_50",
         gauntlet_path: gauntlet_path.clone(),
-        preds_path: preds_path.clone(),
+        preds_path: preds_display,
         total_count,
         overall_verifier_pass_count: overall_pass,
         overall_verifier_pass_rate: overall_pass as f64 / total_denom,

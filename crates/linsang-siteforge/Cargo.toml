@@ -17,3 +17,7 @@ thiserror = { workspace = true }
 [[example]]
 name = "siteforge_score_gauntlet"
 path = "examples/score_gauntlet.rs"
+
+[[example]]
+name = "siteforge_verify_dataset"
+path = "examples/verify_dataset.rs"
