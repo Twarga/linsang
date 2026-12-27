@@ -13,3 +13,7 @@ blake3 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+
+[[example]]
+name = "siteforge_score_gauntlet"
+path = "examples/score_gauntlet.rs"
