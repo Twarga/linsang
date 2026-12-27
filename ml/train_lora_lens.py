@@ -218,19 +218,21 @@ def make_loraplus_optimizer(model, lr_a: float, lr_b: float, wd: float = 0.01) -
 
 
 def seq_logprob(model, input_ids: list[int], labels: list[int], amp_dtype) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return (sum_logprob, mean_nll) strictly over non-masked assistant tokens."""
+    """Return (sum_logprob, mean_nll) strictly over non-masked assistant tokens via fused cross_entropy."""
     inp = torch.tensor([input_ids], dtype=torch.long, device="cuda")
     lbl = torch.tensor([labels], dtype=torch.long, device="cuda")
     with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=True):
         logits = model(input_ids=inp, use_cache=False).logits[:, :-1, :]
-    shift_lbl = lbl[:, 1:]
-    mask = shift_lbl != -100
-    log_probs = F.log_softmax(logits.float(), dim=-1)
-    safe_lbl = shift_lbl.clamp(min=0)
-    token_lp = log_probs.gather(-1, safe_lbl.unsqueeze(-1)).squeeze(-1) * mask.float()
-    sum_lp = token_lp.sum()
-    mean_nll = -sum_lp / mask.float().sum().clamp(min=1.0)
-    return sum_lp, mean_nll
+    shift_lbl = lbl[:, 1:].reshape(-1)
+    valid = shift_lbl != -100
+    if not bool(valid.any()):
+        zero = logits.sum() * 0.0
+        return zero, zero
+    valid_logits = logits.reshape(-1, logits.size(-1))[valid].float()
+    valid_targets = shift_lbl[valid]
+    sum_nll = F.cross_entropy(valid_logits, valid_targets, reduction="sum")
+    n_tok = valid.float().sum().clamp(min=1.0)
+    return -sum_nll, sum_nll / n_tok
 
 
 def eval_sft_loss(model, items: list[tuple[list[int], list[int]]], amp_dtype) -> float:
@@ -258,20 +260,42 @@ def run_dpo_epoch(model, pairs: list[dict], ref_lps: list[tuple[float, float]], 
     for step, idx in enumerate(order, start=1):
         p = pairs[idx]
         ref_c, ref_r = ref_lps[idx]
+        with torch.no_grad():
+            r_lp0_t, _ = seq_logprob(model, p["r_inp"], p["r_lbl"], amp_dtype)
+            r_lp0 = float(r_lp0_t.item())
+        del r_lp0_t
+
         pi_c, nll_c = seq_logprob(model, p["c_inp"], p["c_lbl"], amp_dtype)
-        pi_r, _ = seq_logprob(model, p["r_inp"], p["r_lbl"], amp_dtype)
-        margin = beta * ((pi_c - ref_c) - (pi_r - ref_r))
-        loss = -F.logsigmoid(margin) + rpo_alpha * nll_c
-        if not torch.isfinite(loss):
+        margin_val = beta * ((float(pi_c.detach().item()) - ref_c) - (r_lp0 - ref_r))
+        sig_neg = 1.0 / (1.0 + math.exp(max(-60.0, min(60.0, margin_val))))
+        w = beta * sig_neg
+        loss_val = float(-F.logsigmoid(torch.tensor(margin_val)).item()) + rpo_alpha * float(nll_c.detach().item())
+        if not (math.isfinite(loss_val) and math.isfinite(w) and torch.isfinite(pi_c) and torch.isfinite(nll_c)):
+            del pi_c, nll_c
             opt.zero_grad(set_to_none=True)
             accum_count = 0
             continue
-        scaled = loss / grad_accum
+        loss_c = (-w * pi_c + rpo_alpha * nll_c) / grad_accum
         if scaler.is_enabled():
-            scaler.scale(scaled).backward()
+            scaler.scale(loss_c).backward()
         else:
-            scaled.backward()
-        losses.append(float(loss.item()))
+            loss_c.backward()
+        del pi_c, nll_c, loss_c
+
+        pi_r, _ = seq_logprob(model, p["r_inp"], p["r_lbl"], amp_dtype)
+        if not torch.isfinite(pi_r):
+            del pi_r
+            opt.zero_grad(set_to_none=True)
+            accum_count = 0
+            continue
+        loss_r = (w * pi_r) / grad_accum
+        if scaler.is_enabled():
+            scaler.scale(loss_r).backward()
+        else:
+            loss_r.backward()
+        del pi_r, loss_r
+
+        losses.append(loss_val)
         accum_count += 1
         if accum_count >= grad_accum or step == len(order):
             if scaler.is_enabled():
@@ -507,6 +531,8 @@ def main() -> None:
     if best_state is not None:
         model.load_state_dict(best_state, strict=False)
     print(f"[lora:{args.lens}] SFT best val_loss={best_val:.4f}", flush=True)
+    del opt, scaler, sched
+    torch.cuda.empty_cache()
 
     # Stage 2: Reference-anchored DPO + RPO stabilizer
     ref_lps = precompute_ref_lps(model, dpo_pairs, amp_dtype)
