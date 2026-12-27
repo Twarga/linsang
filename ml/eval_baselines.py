@@ -265,10 +265,12 @@ def main() -> None:
         else:
             tokenizer.pad_token = tokenizer.eos_token
 
-    # Verify enable_thinking=False works as expected.
+    # Verify enable_thinking=False works (LFM3 emits an empty `<think></think>` block when disabled).
     probe = format_chat(tokenizer, "sys", "ping")
     print(f"[baselines] chat_template probe: {probe!r}")
-    assert "<think>" not in probe, f"enable_thinking=False leaked <think> in prompt: {probe!r}"
+    assert ("<think>" not in probe) or probe.endswith("<think></think>"), (
+        f"enable_thinking=False opened a non-empty <think> block: {probe!r}"
+    )
 
     eos_ids = []
     if tokenizer.eos_token_id is not None:
@@ -394,6 +396,11 @@ def main() -> None:
 
     gen_arr = np.array(gen_p_human)
     hum_arr = np.array(human_p_human)
+    train_authors = {str(r.get("author")) for r in w_train_rows}
+    strict_mask = np.array([str(r.get("author")) not in train_authors for r in w_eval_rows], dtype=bool)
+    overlap_authors = sorted({str(r.get("author")) for r in w_eval_rows} & train_authors)
+    strict_gen_arr = gen_arr[strict_mask]
+    strict_hum_arr = hum_arr[strict_mask]
     summary = {
         "suite": "humanvoice_writer_eval_v5",
         "model": MODEL_ID,
@@ -401,6 +408,13 @@ def main() -> None:
         "decoding": "greedy",
         "n_eval": len(w_eval_rows),
         "n_eval_authors": len({str(r.get("author")) for r in w_eval_rows}),
+        "overlap_authors_with_writer_train": overlap_authors,
+        "strict_unseen_subset": {
+            "n_eval": int(strict_mask.sum()),
+            "raw_lfm3_mean_p_human": round(float(strict_gen_arr.mean()), 6) if len(strict_gen_arr) else None,
+            "real_human_mean_p_human": round(float(strict_hum_arr.mean()), 6) if len(strict_hum_arr) else None,
+            "raw_lfm3_pass_rate_p_ge_0_5": round(float((strict_gen_arr >= 0.5).mean()), 6) if len(strict_gen_arr) else None,
+        },
         "raw_lfm3": {
             "mean_p_human": round(float(gen_arr.mean()), 6),
             "median_p_human": round(float(np.median(gen_arr)), 6),

@@ -128,25 +128,31 @@ def grouped_author_split(rows: list[dict], val_frac: float = 0.10, seed: int = S
     authors = sorted(by_author.keys())
     rng = random.Random(seed)
 
-    # Try deterministic shuffles until inner-val has both classes and ~10% rows.
+    # Try deterministic shuffles until inner-val has >= 5 authors, both classes, and ~10% rows.
+    # Avoid placing a single mega-author (> target_val_rows) alone as the entire validation set.
     target_val_rows = max(1, int(round(len(rows) * val_frac)))
-    for _ in range(100):
+    for _ in range(200):
         shuffled = authors[:]
         rng.shuffle(shuffled)
         val_authors: set[str] = set()
         val_count = 0
         for a in shuffled:
-            if val_count >= target_val_rows and len(val_authors) >= 1:
+            a_len = len(by_author[a])
+            if a_len > target_val_rows:
+                continue
+            if val_count >= target_val_rows and len(val_authors) >= 5:
                 break
             val_authors.add(a)
-            val_count += len(by_author[a])
+            val_count += a_len
+        if len(val_authors) < 5:
+            continue
         tr = [r for r in rows if str(r["author"]) not in val_authors]
         va = [r for r in rows if str(r["author"]) in val_authors]
         tr_labels = {int(r["label"]) for r in tr}
         va_labels = {int(r["label"]) for r in va}
         if tr_labels == {0, 1} and va_labels == {0, 1}:
             return tr, va
-    raise RuntimeError("failed to construct grouped author split with both classes")
+    raise RuntimeError("failed to construct multi-author grouped split with both classes")
 
 
 @torch.no_grad()
@@ -239,8 +245,17 @@ def main() -> None:
 
     train_authors = {str(r["author"]) for r in train_all}
     eval_authors = {str(r["author"]) for r in eval_rows}
-    overlap = train_authors & eval_authors
-    assert not overlap, f"author leakage detected: {sorted(overlap)[:10]}"
+    overlap_authors = sorted(train_authors & eval_authors)
+    strict_eval_rows = [r for r in eval_rows if str(r["author"]) not in train_authors]
+    strict_eval_authors = {str(r["author"]) for r in strict_eval_rows}
+    assert strict_eval_rows, "no strictly unseen-author eval rows remain"
+    assert not (train_authors & strict_eval_authors), "strict unseen eval leaked author"
+    if overlap_authors:
+        print(
+            f"[humanpulse] NOTE upstream eval contains overlapping author(s) {overlap_authors}; "
+            f"primary metrics use strict_unseen_eval ({len(strict_eval_rows)} rows, "
+            f"{len(strict_eval_authors)} authors, ZERO overlap); upstream_eval_327 reported separately."
+        )
 
     inner_train, inner_val = grouped_author_split(train_all, val_frac=0.10, seed=SEED)
     inner_train_authors = {str(r["author"]) for r in inner_train}
@@ -250,10 +265,12 @@ def main() -> None:
     tr_counts = Counter(int(r["label"]) for r in inner_train)
     va_counts = Counter(int(r["label"]) for r in inner_val)
     ev_counts = Counter(int(r["label"]) for r in eval_rows)
+    strict_ev_counts = Counter(int(r["label"]) for r in strict_eval_rows)
     print(
         f"[humanpulse] split: inner_train={len(inner_train)} ({len(inner_train_authors)} authors, {dict(tr_counts)}) "
         f"inner_val={len(inner_val)} ({len(inner_val_authors)} authors, {dict(va_counts)}) "
-        f"unseen_eval={len(eval_rows)} ({len(eval_authors)} authors, {dict(ev_counts)})"
+        f"strict_unseen_eval={len(strict_eval_rows)} ({len(strict_eval_authors)} authors, {dict(strict_ev_counts)}) "
+        f"upstream_eval={len(eval_rows)} ({len(eval_authors)} authors, {dict(ev_counts)})"
     )
 
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
@@ -264,6 +281,7 @@ def main() -> None:
     tr_ds = TextLabelDataset(inner_train, tokenizer, MAX_LENGTH)
     va_ds = TextLabelDataset(inner_val, tokenizer, MAX_LENGTH)
     ev_ds = TextLabelDataset(eval_rows, tokenizer, MAX_LENGTH)
+    strict_ev_mask = np.array([str(r["author"]) not in train_authors for r in eval_rows], dtype=bool)
 
     tr_loader = DataLoader(tr_ds, batch_size=BATCH_SIZE, shuffle=True, collate_fn=collate_fn)
     va_loader = DataLoader(va_ds, batch_size=64, shuffle=False, collate_fn=collate_fn)
@@ -356,6 +374,15 @@ def main() -> None:
 
     assert best_val_logits is not None and best_val_labels is not None
     temperature = fit_temperature(best_val_logits, best_val_labels)
+    best_val_cal_probs = softmax_pos_prob(best_val_logits, temperature)
+    best_val_thr = 0.5
+    best_val_thr_f1 = -1.0
+    for thr in np.linspace(0.15, 0.85, 71):
+        cand_f1 = float(f1_score(best_val_labels, (best_val_cal_probs >= thr).astype(np.int64), zero_division=0))
+        if cand_f1 > best_val_thr_f1:
+            best_val_thr_f1 = cand_f1
+            best_val_thr = float(thr)
+    best_val_thr = round(best_val_thr, 4)
     val_nll_before = float(
         F.cross_entropy(torch.tensor(best_val_logits, dtype=torch.float64), torch.tensor(best_val_labels)).item()
     )
@@ -369,6 +396,7 @@ def main() -> None:
         json.dump(
             {
                 "temperature": temperature,
+                "inner_val_f1_threshold": best_val_thr,
                 "label_map": {"0": "ai", "1": "human"},
                 "max_length": MAX_LENGTH,
                 "best_epoch": best_epoch,
@@ -386,19 +414,47 @@ def main() -> None:
     eval_logits, eval_labels = predict_logits(best_model, ev_loader, device, use_bf16)
     eval_probs_raw = softmax_pos_prob(eval_logits, 1.0)
     eval_probs = softmax_pos_prob(eval_logits, temperature)
-    eval_preds = (eval_probs >= 0.5).astype(np.int64)
 
-    tn, fp, fn, tp = confusion_matrix(eval_labels, eval_preds, labels=[0, 1]).ravel().tolist()
-    auroc = float(roc_auc_score(eval_labels, eval_probs))
-    f1 = float(f1_score(eval_labels, eval_preds))
-    acc = float(accuracy_score(eval_labels, eval_preds))
-    prec = float(precision_score(eval_labels, eval_preds, zero_division=0))
-    rec = float(recall_score(eval_labels, eval_preds, zero_division=0))
-    brier_raw = float(brier_score_loss(eval_labels, eval_probs_raw))
-    brier_cal = float(brier_score_loss(eval_labels, eval_probs))
-    ece_raw = compute_ece(eval_probs_raw, eval_labels)
-    ece_cal = compute_ece(eval_probs, eval_labels)
-    gate_pass = bool(auroc >= 0.90 and f1 >= 0.85)
+    def summarize_eval(probs_raw: np.ndarray, probs_cal: np.ndarray, labels_arr: np.ndarray, rows_sub: list[dict]) -> dict:
+        preds = (probs_cal >= 0.5).astype(np.int64)
+        preds_thr = (probs_cal >= best_val_thr).astype(np.int64)
+        tn_v, fp_v, fn_v, tp_v = confusion_matrix(labels_arr, preds, labels=[0, 1]).ravel().tolist()
+        per_source_auc = {}
+        ai_sources = sorted({str(r.get("source")) for r in rows_sub if int(r["label"]) == 0})
+        for src in ai_sources:
+            idx = np.array([int(r["label"]) == 1 or str(r.get("source")) == src for r in rows_sub], dtype=bool)
+            if len(np.unique(labels_arr[idx])) == 2:
+                per_source_auc[src] = round(float(roc_auc_score(labels_arr[idx], probs_cal[idx])), 6)
+        return {
+            "n_rows": int(len(labels_arr)),
+            "auroc": round(float(roc_auc_score(labels_arr, probs_cal)), 6),
+            "f1": round(float(f1_score(labels_arr, preds)), 6),
+            "f1_at_inner_val_threshold": round(float(f1_score(labels_arr, preds_thr)), 6),
+            "inner_val_threshold": best_val_thr,
+            "accuracy": round(float(accuracy_score(labels_arr, preds)), 6),
+            "precision": round(float(precision_score(labels_arr, preds, zero_division=0)), 6),
+            "recall": round(float(recall_score(labels_arr, preds, zero_division=0)), 6),
+            "brier_uncalibrated": round(float(brier_score_loss(labels_arr, probs_raw)), 6),
+            "brier_calibrated": round(float(brier_score_loss(labels_arr, probs_cal)), 6),
+            "ece_uncalibrated": round(compute_ece(probs_raw, labels_arr), 6),
+            "ece_calibrated": round(compute_ece(probs_cal, labels_arr), 6),
+            "confusion_matrix": {"tn": tn_v, "fp": fp_v, "fn": fn_v, "tp": tp_v},
+            "per_source_auroc": per_source_auc,
+        }
+
+    strict_metrics = summarize_eval(
+        eval_probs_raw[strict_ev_mask],
+        eval_probs[strict_ev_mask],
+        eval_labels[strict_ev_mask],
+        strict_eval_rows,
+    )
+    upstream_metrics = summarize_eval(eval_probs_raw, eval_probs, eval_labels, eval_rows)
+    gate_pass = bool(strict_metrics["auroc"] >= 0.90 and strict_metrics["f1"] >= 0.85)
+    auroc = strict_metrics["auroc"]
+    f1 = strict_metrics["f1"]
+    acc = strict_metrics["accuracy"]
+    ece_cal = strict_metrics["ece_calibrated"]
+    brier_cal = strict_metrics["brier_calibrated"]
 
     with tarfile.open(TAR_PATH, "w:gz") as tf:
         tf.add(CKPT_DIR, arcname="humanpulse_ckpt")
@@ -428,10 +484,14 @@ def main() -> None:
             "inner_val_rows": len(inner_val),
             "inner_val_authors": len(inner_val_authors),
             "inner_val_label_counts": {str(k): int(v) for k, v in sorted(va_counts.items())},
-            "unseen_eval_rows": len(eval_rows),
-            "unseen_eval_authors": len(eval_authors),
-            "unseen_eval_label_counts": {str(k): int(v) for k, v in sorted(ev_counts.items())},
-            "author_overlap_train_eval": 0,
+            "strict_unseen_eval_rows": len(strict_eval_rows),
+            "strict_unseen_eval_authors": len(strict_eval_authors),
+            "strict_unseen_eval_label_counts": {str(k): int(v) for k, v in sorted(strict_ev_counts.items())},
+            "strict_author_overlap": 0,
+            "upstream_eval_rows": len(eval_rows),
+            "upstream_eval_authors": len(eval_authors),
+            "upstream_eval_label_counts": {str(k): int(v) for k, v in sorted(ev_counts.items())},
+            "upstream_overlap_authors": overlap_authors,
         },
         "best_epoch": best_epoch,
         "best_inner_val_auroc": round(best_val_auroc, 6),
@@ -440,19 +500,10 @@ def main() -> None:
             "inner_val_nll_before": round(val_nll_before, 6),
             "inner_val_nll_after": round(val_nll_after, 6),
         },
-        "unseen_eval": {
-            "auroc": round(auroc, 6),
-            "f1": round(f1, 6),
-            "accuracy": round(acc, 6),
-            "precision": round(prec, 6),
-            "recall": round(rec, 6),
-            "brier_uncalibrated": round(brier_raw, 6),
-            "brier_calibrated": round(brier_cal, 6),
-            "ece_uncalibrated": round(ece_raw, 6),
-            "ece_calibrated": round(ece_cal, 6),
-            "confusion_matrix": {"tn": tn, "fp": fp, "fn": fn, "tp": tp},
-        },
+        "unseen_eval": strict_metrics,
+        "upstream_eval_327_includes_overlap": upstream_metrics,
         "gate": {
+            "split": "strict_unseen_eval",
             "min_auroc": 0.90,
             "min_f1": 0.85,
             "passed": gate_pass,
@@ -467,9 +518,10 @@ def main() -> None:
         f.write("\n")
 
     print(
-        f"[humanpulse] DONE unseen_eval: auroc={auroc:.4f} f1={f1:.4f} acc={acc:.4f} "
-        f"ece={ece_cal:.4f} brier={brier_cal:.4f} T={temperature:.4f} "
-        f"gate_pass={gate_pass} tar={tar_mb:.1f}MB elapsed={metrics['elapsed_seconds']}s"
+        f"[humanpulse] DONE strict_unseen({strict_metrics['n_rows']}): auroc={auroc:.4f} f1={f1:.4f} "
+        f"acc={acc:.4f} ece={ece_cal:.4f} brier={brier_cal:.4f} | "
+        f"upstream_327: auroc={upstream_metrics['auroc']:.4f} f1={upstream_metrics['f1']:.4f} | "
+        f"T={temperature:.4f} gate_pass={gate_pass} tar={tar_mb:.1f}MB elapsed={metrics['elapsed_seconds']}s"
     )
 
 
