@@ -3,34 +3,34 @@
   "scorer": "humanpulse_v2_plus_deterministic_rubric",
   "n_eval": 71,
   "strict_unseen_n": 53,
-  "win_rate_lora_vs_raw_all_71": 0.985915,
-  "win_rate_lora_vs_raw_strict_53": 1.0,
+  "win_rate_lora_vs_raw_all_71": 0.957746,
+  "win_rate_lora_vs_raw_strict_53": 0.962264,
   "humanpulse_v2_scores": {
-    "lora_mean_p_human_all": 0.431719,
-    "raw_mean_p_human_all": 0.019514,
-    "real_human_mean_p_human_all": 0.599735,
-    "lora_mean_p_human_strict53": 0.429064,
-    "raw_mean_p_human_strict53": 0.010972,
-    "real_human_mean_p_human_strict53": 0.646533,
-    "lora_pass_rate_ge_0_5": 0.352113,
-    "raw_pass_rate_ge_0_5": 0.014085
+    "lora_mean_p_human_all": 0.65568,
+    "raw_mean_p_human_all": 0.041606,
+    "real_human_mean_p_human_all": 0.773325,
+    "lora_mean_p_human_strict53": 0.624458,
+    "raw_mean_p_human_strict53": 0.033956,
+    "real_human_mean_p_human_strict53": 0.85017,
+    "lora_pass_rate_ge_0_5": 0.676056,
+    "raw_pass_rate_ge_0_5": 0.042254
   },
   "rubric": {
     "lora_humanvoice": {
       "n_tweets": 71,
-      "clean_pass_rate": 0.9859,
+      "clean_pass_rate": 0.9296,
       "spark_prefix_leak_rate": 0.0,
       "mean_emoji_count": 0.0,
       "mean_hashtag_count": 0.0,
       "pct_with_hashtag_spam_ge2": 0.0,
       "mean_em_dash_count": 0.0,
-      "mean_exclamation_count": 0.0423,
-      "mean_char_len": 121.55,
-      "distinct_2": 0.8698,
+      "mean_exclamation_count": 0.3099,
+      "mean_char_len": 164.76,
+      "distinct_2": 0.8728,
       "train_5gram_overlap": {
-        "mean_5gram_overlap_ratio": 0.002265,
-        "max_5gram_overlap_ratio": 0.055556,
-        "tweets_with_any_5gram_hit": 3
+        "mean_5gram_overlap_ratio": 0.000877,
+        "max_5gram_overlap_ratio": 0.034483,
+        "tweets_with_any_5gram_hit": 2
       }
     },
     "raw_lfm3_phase2a": {
@@ -66,24 +66,11 @@
         "max_5gram_overlap_ratio": 0.0,
         "tweets_with_any_5gram_hit": 0
       }
-    },
-    "lora_humanvoice_strict_53": {
-      "n_tweets": 53,
-      "clean_pass_rate": 0.9811,
-      "spark_prefix_leak_rate": 0.0,
-      "mean_emoji_count": 0.0,
-      "mean_hashtag_count": 0.0,
-      "pct_with_hashtag_spam_ge2": 0.0,
-      "mean_em_dash_count": 0.0,
-      "mean_exclamation_count": 0.0377,
-      "mean_char_len": 120.53,
-      "distinct_2": 0.887,
-      "train_5gram_overlap": {
-        "mean_5gram_overlap_ratio": 0.0,
-        "max_5gram_overlap_ratio": 0.0,
-        "tweets_with_any_5gram_hit": 0
-      }
     }
   },
-  "elapsed_seconds": 559.77
+  "elapsed_seconds": 39.3,
+  "task": "P2-HUMANVOICE-LORA-V2-CLEAN",
+  "zero_closed_llm_train_verified": true,
+  "excluded_closed_llm_rows": 669,
+  "strict_unseen_eval_note": "53 held-out tweets from 9 strictly unseen authors; win rate is automated HumanPulse v2-clean score comparison vs raw LFM3-1.7B"
 }

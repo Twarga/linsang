@@ -4,7 +4,7 @@
   "model_id": "google/gemma-4-12B-it",
   "params_b_true_hf": 11.96,
   "quantization": "4bit_nf4",
-  "scorer": "humanvoice_rubric_deterministic_plus_5gram (torch unavailable locally; HumanPulse v2 not run on rivals)",
+  "scorer": "humanvoice_rubric_deterministic_plus_5gram + HumanPulse v2-clean (zero-Opus ModernBERT-base, Colab T4)",
   "n_eval": 71,
   "strict_unseen_n": 53,
   "all_71": {
@@ -40,5 +40,13 @@
       "max_5gram_overlap_ratio": 0.02439,
       "tweets_with_any_5gram_hit": 1
     }
+  },
+  "humanpulse_v2_clean": {
+    "n_eval": 71,
+    "strict_unseen_n": 53,
+    "mean_p_human_all71": 0.68674,
+    "mean_p_human_strict53": 0.68824,
+    "pass_rate_ge_0_5_all71": 0.760563,
+    "pass_rate_ge_0_5_strict53": 0.735849
   }
 }

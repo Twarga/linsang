@@ -1,7 +1,7 @@
 {
   "task": "P2-DATA-IR",
   "compute_units_spent": 0.0,
-  "tos_compliance": "MIT/Apache-2.0 open data + pure-Rust deterministic verifiers; zero Gemini/OpenAI/Claude outputs",
+  "tos_compliance": "MIT/Apache-2.0 open data + seeded Python builders + pure-Rust deterministic verifiers; 669 ai_opus_* rows excluded from HumanVoice DPO & HumanPulse v2-clean; zero closed-LLM rows in v1.0-clean training",
   "siteforge": {
     "source": {
       "source_dataset": "KalnRangelov/landing-page-training-data",
@@ -94,13 +94,13 @@
     "source_dataset": "poseljacob/tweet-human-vs-ai-v5",
     "source_license": "MIT",
     "sft_rows": 619,
-    "dpo_pairs": 1907,
+    "dpo_pairs": 1238,
     "dpo_rejected_source_counts": {
-      "ai_opus_casual": 362,
-      "ai_opus_std": 307,
       "ai_writer_v3": 619,
       "ai_writer_v4": 619
     },
+    "excluded_closed_llm_rows": 669,
+    "zero_closed_llm_train_verified": true,
     "strict_unseen_eval_authors_count": 9,
     "strict_unseen_overlap_with_train": 0,
     "rubric_audit": {
@@ -138,6 +138,7 @@
           "tweets_with_any_5gram_hit": 0
         }
       }
-    }
+    },
+    "strict_unseen_eval_note": "53 held-out tweets from 9 strictly unseen authors (0 overlap with train)"
   }
 }

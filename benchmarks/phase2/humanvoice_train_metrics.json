@@ -21,32 +21,35 @@
   "sft_history": [
     {
       "epoch": 1,
-      "train_loss": 2.68708,
-      "val_loss": 2.33292
+      "train_loss": 2.68702,
+      "val_loss": 2.33326
     },
     {
       "epoch": 2,
-      "train_loss": 1.72671,
-      "val_loss": 2.37058
+      "train_loss": 1.72673,
+      "val_loss": 2.37043
     }
   ],
-  "sft_best_val_loss": 2.33292,
+  "sft_best_val_loss": 2.33326,
   "dpo_pairs": 300,
-  "dpo_loss": 0.75749,
-  "post_dpo_val_loss": 2.34833,
+  "dpo_loss": 1.55561,
+  "post_dpo_val_loss": 2.30396,
+  "s1_pass": 7,
+  "s2_pass": 19,
+  "kept_stage2": true,
   "rlvr": {
     "ran": true,
     "pool": 32,
-    "pre_pass": 14,
-    "pre_rate": 0.4375,
-    "failure_pairs": 20,
+    "pre_pass": 19,
+    "pre_rate": 0.5938,
+    "failure_pairs": 17,
     "kept_stage3": true,
-    "rl_loss": 0.9275,
-    "post_pass": 15,
-    "post_rate": 0.4688,
-    "post_val_loss": 2.3207
+    "rl_loss": 1.7703,
+    "post_pass": 19,
+    "post_rate": 0.5938,
+    "post_val_loss": 2.2942
   },
   "gguf_file": "humanvoice_lora_f16.gguf",
   "gguf_mb": 30.74,
-  "elapsed_seconds": 408.84
+  "elapsed_seconds": 643.02
 }

@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
   "task": "P5-BENCHMARKS",
-  "project": "Twarga AI Labs — Linsang",
+  "project": "Twarga AI Labs \u2014 Linsang",
   "base_model": "LiquidAI/LFM3-1.7B",
-  "colab_cu_total_project_spent": 14.07,
-  "colab_cu_remaining": 271.01,
+  "colab_cu_total_project_spent": 14.76,
+  "colab_cu_remaining": 270.32,
   "methodology_notes": {
     "zero_closed_llm_data": true,
     "locked_gauntlets": [
       "evals/docvault_gauntlet_200.jsonl",
       "evals/siteforge_gauntlet_50.jsonl",
-      "poseljacob/tweet-human-vs-ai-v5 writer_eval_v5.jsonl (n=71, strict_unseen=53)"
+      "poseljacob/tweet-human-vs-ai-v5 writer_eval_v5.jsonl (n=71; 53 held-out tweets from 9 strictly unseen authors)"
     ],
     "param_counts_source": "Hugging Face safetensors.total (not bitsandbytes packed uint8 numel)",
     "zero_shot_caveats": [
       "DocVault rivals received the exact same strict JSON schema prompt as raw LFM3-1.7B without extra few-shot arithmetic examples or grammar-constrained decoding.",
       "SiteForge generate rivals did not receive full per-block Rust struct definitions in the zero-shot prompt (expected 0/30 on unseen typed block schemas); SiteForge patch rivals received the complete DeltaLock op schema.",
-      "HumanVoice rivals were scored locally with deterministic ml/humanvoice_rubric.py + 5-gram overlap vs train; HumanPulse v2 (ModernBERT-base) was not run on Stage B rivals because torch is not installed locally."
+      "HumanVoice win rates are automated HumanPulse v2-clean (zero-Opus ModernBERT-base) detector score comparisons alongside deterministic ml/humanvoice_rubric.py hygiene checks."
     ],
     "skipped_rivals_vram": [
       {
@@ -29,7 +29,8 @@
         "params_b_true_hf": 56.82,
         "reason": "Colab A100/G4/L4 unavailable (503/timeout); 56.82B total params exceed T4 14.6 GB VRAM even in 4-bit NF4."
       }
-    ]
+    ],
+    "zero_closed_llm_remediation": "Post-Scalpel-#3 audit: excluded all 669 ai_opus_* rows from poseljacob/tweet-human-vs-ai-v5, quarantined pre-audit checkpoints, retrained HumanPulse v2-clean (AUROC 0.9542 on open+LFM3 unseen) and HumanVoice LoRA v2-clean from scratch."
   },
   "stage_a_tlab_cpu_speed": {
     "host": "tlab (Intel i7-10610U, 4 physical / 8 logical cores, CPU-only)",
@@ -107,8 +108,9 @@
         "mean_em_dash_all71": 1.0,
         "mean_char_len_all71": 298.03,
         "distinct_2_all71": 0.9003,
-        "humanpulse_v2_mean_p_human_all71": 0.019514,
-        "humanpulse_v2_mean_p_human_strict53": 0.010972
+        "humanpulse_v2_clean_mean_p_human_all71": 0.041606,
+        "humanpulse_v2_clean_mean_p_human_strict53": 0.033956,
+        "humanpulse_v2_clean_pass_ge_0_5_all71": 0.042254
       }
     },
     {
@@ -149,7 +151,9 @@
         "distinct_2_all71": 0.9466,
         "distinct_2_strict53": 0.9573,
         "mean_5gram_overlap_all71": 0.000522,
-        "humanpulse_v2_note": "not_run_locally_no_torch"
+        "humanpulse_v2_clean_mean_p_human_all71": 0.58113,
+        "humanpulse_v2_clean_mean_p_human_strict53": 0.538206,
+        "humanpulse_v2_clean_pass_ge_0_5_all71": 0.633803
       }
     },
     {
@@ -190,7 +194,9 @@
         "distinct_2_all71": 0.8697,
         "distinct_2_strict53": 0.8966,
         "mean_5gram_overlap_all71": 0.000344,
-        "humanpulse_v2_note": "not_run_locally_no_torch"
+        "humanpulse_v2_clean_mean_p_human_all71": 0.68674,
+        "humanpulse_v2_clean_mean_p_human_strict53": 0.68824,
+        "humanpulse_v2_clean_pass_ge_0_5_all71": 0.760563
       }
     },
     {
@@ -219,22 +225,19 @@
         "patch_mean_latency_ms": 1106.4
       },
       "humanvoice_71": {
-        "clean_pass_all71": 0.9859,
-        "clean_pass_strict53": 0.9811,
+        "clean_pass_all71": 0.9296,
         "spark_prefix_leak_all71": 0.0,
-        "spark_prefix_leak_strict53": 0.0,
         "mean_emoji_all71": 0.0,
         "mean_hashtag_all71": 0.0,
         "mean_em_dash_all71": 0.0,
-        "mean_char_len_all71": 121.55,
-        "distinct_2_all71": 0.8698,
-        "distinct_2_strict53": 0.887,
-        "mean_5gram_overlap_all71": 0.002265,
-        "mean_5gram_overlap_strict53": 0.0,
-        "humanpulse_v2_mean_p_human_all71": 0.431719,
-        "humanpulse_v2_mean_p_human_strict53": 0.429064,
-        "humanpulse_v2_win_rate_vs_raw_all71": 0.985915,
-        "humanpulse_v2_win_rate_vs_raw_strict53": 1.0
+        "mean_char_len_all71": 164.76,
+        "distinct_2_all71": 0.8728,
+        "mean_5gram_overlap_all71": 0.000877,
+        "humanpulse_v2_clean_mean_p_human_all71": 0.65568,
+        "humanpulse_v2_clean_mean_p_human_strict53": 0.624458,
+        "humanpulse_v2_clean_pass_ge_0_5_all71": 0.676056,
+        "humanpulse_v2_clean_win_rate_vs_raw_all71": 0.957746,
+        "humanpulse_v2_clean_win_rate_vs_raw_strict53": 0.962264
       }
     },
     {
