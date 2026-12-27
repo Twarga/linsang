@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-daemon"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "cc",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-deltalock"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "serde",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-docvault"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "linsang-deltalock",
@@ -378,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-kb-pack"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "linsang-microindex",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-microindex"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "serde",
@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-purescrape"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "serde",
@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-siteforge"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "linsang-deltalock",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "linsang-zeropack"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "memmap2",

@@ -112,58 +112,89 @@ impl ImmutablePackStore {
     }
 
     pub fn install(&self, src_path: &Path, pack_id: &str) -> Result<InstalledPack, Error> {
+        self.install_validated(src_path, pack_id, |_, _| Ok(()))
+    }
+
+    /// Copy `src_path` once into private staging, verify integrity, run `validate`
+    /// on that exact sealed snapshot, and only then publish the generation and swap
+    /// the `active` pointer atomically.
+    pub fn install_validated<F, E>(
+        &self,
+        src_path: &Path,
+        pack_id: &str,
+        validate: F,
+    ) -> Result<InstalledPack, E>
+    where
+        F: FnOnce(&ZeroPackPack, Option<&Path>) -> Result<(), E>,
+        E: From<Error>,
+    {
         let home = self.home(pack_id)?;
-        fs::create_dir_all(&home)?;
+        fs::create_dir_all(&home).map_err(Error::from)?;
         let stage = loop {
             let path = temporary(&home);
             match fs::create_dir(&path) {
                 Ok(()) => break Staging(path),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(Error::from(e).into()),
             }
         };
         let path = stage.0.join("pack.lnsg");
-        let mut copy = File::create_new(&path)?;
-        std::io::copy(&mut File::open(src_path)?, &mut copy)?;
+        let mut copy = File::create_new(&path).map_err(Error::from)?;
+        let mut src = File::open(src_path).map_err(Error::from)?;
+        std::io::copy(&mut src, &mut copy).map_err(Error::from)?;
         seal(copy)?;
-        let pack = ZeroPackPack::open(&path)?;
+        // SAFETY: `path` lives inside a private staging directory and was just sealed read-only.
+        let pack = unsafe { ZeroPackPack::open_mmap_unchecked(&path)? };
         pack.verify_all_sections()?;
         let digest = pack.header().header_dir_blake3;
         let generation = blake3::Hash::from(digest).to_hex().to_string();
         let dir = home.join(&generation);
         let pack_path = dir.join("pack.lnsg");
-        let lora_path = match pack.raw_section(SectionType::LoraGguf) {
+        let (staged_lora, lora_path) = match pack.raw_section(SectionType::LoraGguf) {
             Ok(data) => {
-                let path = stage.0.join("lora.gguf");
-                let mut adapter = File::create_new(&path)?;
-                adapter.write_all(data)?;
+                let staged = stage.0.join("lora.gguf");
+                let mut adapter = File::create_new(&staged).map_err(Error::from)?;
+                adapter.write_all(data).map_err(Error::from)?;
                 seal(adapter)?;
-                if !matches_file(&path, data)? {
-                    return Err(Error::SectionDigest(SectionType::LoraGguf));
+                if !matches_file(&staged, data)? {
+                    return Err(Error::SectionDigest(SectionType::LoraGguf).into());
                 }
-                Some(dir.join("lora.gguf"))
+                (Some(staged), Some(dir.join("lora.gguf")))
             }
-            Err(Error::Missing(_)) => None,
-            Err(e) => return Err(e),
+            Err(Error::Missing(_)) => (None, None),
+            Err(e) => return Err(e.into()),
         };
+        // Semantic validation runs on the exact staged snapshot BEFORE rename or active swap.
+        validate(&pack, staged_lora.as_deref())?;
         drop(pack);
         // A concurrent install of the same digest may have won the rename.
         if let Err(err) = fs::rename(&stage.0, &dir) {
             if !dir.is_dir() {
-                return Err(err.into());
+                return Err(Error::from(err).into());
             }
-            let existing = ZeroPackPack::open(&pack_path)?;
-            if existing.header().header_dir_blake3 != digest
-                || !pack_path.metadata()?.permissions().readonly()
+            if !pack_path
+                .metadata()
+                .map_err(Error::from)?
+                .permissions()
+                .readonly()
             {
-                return Err(Error::InvalidGeneration);
+                return Err(Error::InvalidGeneration.into());
+            }
+            // SAFETY: verified read-only file inside store-owned generation directory.
+            let existing = unsafe { ZeroPackPack::open_mmap_unchecked(&pack_path)? };
+            if existing.header().header_dir_blake3 != digest {
+                return Err(Error::InvalidGeneration.into());
             }
             existing.verify_all_sections()?;
             if let Some(adapter) = &lora_path {
-                if !adapter.metadata()?.permissions().readonly()
+                if !adapter
+                    .metadata()
+                    .map_err(Error::from)?
+                    .permissions()
+                    .readonly()
                     || !matches_file(adapter, existing.raw_section(SectionType::LoraGguf)?)?
                 {
-                    return Err(Error::InvalidGeneration);
+                    return Err(Error::InvalidGeneration.into());
                 }
             }
         }
@@ -184,7 +215,12 @@ impl ImmutablePackStore {
             .take(65)
             .read_to_string(&mut id)?;
         let hash = blake3::Hash::from_hex(&id).map_err(|_| Error::InvalidGeneration)?;
-        let pack = ZeroPackPack::open(home.join(id).join("pack.lnsg"))?;
+        let path = home.join(id).join("pack.lnsg");
+        if !path.metadata()?.permissions().readonly() {
+            return Err(Error::InvalidGeneration);
+        }
+        // SAFETY: store-owned active generation files are published sealed read-only and never mutated.
+        let pack = unsafe { ZeroPackPack::open_mmap_unchecked(path)? };
         if hash.as_bytes() != &pack.header().header_dir_blake3 {
             return Err(Error::InvalidGeneration);
         }

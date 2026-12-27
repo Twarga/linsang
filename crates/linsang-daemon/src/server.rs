@@ -22,7 +22,7 @@ pub fn serve<B: ModelBackend>(engine: &mut Engine<B>, addr: SocketAddr, allow: b
         let mut stream = stream?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
-        let _ = handle(engine, &mut stream);
+        let _ = handle(engine, &mut stream, Some(addr));
     }
     Ok(())
 }
@@ -35,11 +35,59 @@ pub fn unix<B: ModelBackend>(engine: &mut Engine<B>, path: &Path) -> Result<()> 
         let mut stream = stream?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
-        let _ = handle(engine, &mut stream);
+        let _ = handle(engine, &mut stream, None);
     }
     Ok(())
 }
-fn request(r: impl Read) -> Result<(String, Value)> {
+fn valid_host(value: &str, expected: Option<SocketAddr>) -> bool {
+    let host = value.trim();
+    if host.is_empty() || host.bytes().any(|b| b <= 0x20 || b == 0x7f) {
+        return false;
+    }
+    match expected {
+        Some(addr) => {
+            if host.eq_ignore_ascii_case(&addr.to_string()) {
+                return true;
+            }
+            if addr.ip().is_loopback()
+                && host.eq_ignore_ascii_case(&format!("localhost:{}", addr.port()))
+            {
+                return true;
+            }
+            if addr.port() == 80 {
+                let ip_s = addr.ip().to_string();
+                let bare = if addr.is_ipv6() {
+                    format!("[{ip_s}]")
+                } else {
+                    ip_s
+                };
+                if host.eq_ignore_ascii_case(&bare)
+                    || (addr.ip().is_loopback() && host.eq_ignore_ascii_case("localhost"))
+                {
+                    return true;
+                }
+            }
+            false
+        }
+        None => {
+            let low = host.to_ascii_lowercase();
+            let authority = if let Some(rest) = low.strip_prefix("[::1]") {
+                rest
+            } else if let Some(rest) = low.strip_prefix("127.0.0.1") {
+                rest
+            } else if let Some(rest) = low.strip_prefix("localhost") {
+                rest
+            } else {
+                return false;
+            };
+            authority.is_empty()
+                || authority
+                    .strip_prefix(':')
+                    .is_some_and(|p| !p.is_empty() && p.parse::<u16>().is_ok())
+        }
+    }
+}
+fn request(r: impl Read, expected_host: Option<SocketAddr>) -> Result<(String, Value)> {
     let mut reader = BufReader::new(r);
     let mut limited = reader.by_ref().take(HEAD);
     let mut line = String::new();
@@ -49,6 +97,7 @@ fn request(r: impl Read) -> Result<(String, Value)> {
         .ok_or_else(|| err("expected HTTP/1.1"))?
         .to_owned();
     let mut length = None;
+    let mut host_header: Option<String> = None;
     loop {
         line.clear();
         limited.read_line(&mut line)?;
@@ -68,6 +117,12 @@ fn request(r: impl Read) -> Result<(String, Value)> {
             "transfer-encoding" | "expect" | "origin" | "sec-fetch-site" => {
                 return Err(err("unsupported browser or transfer request"))
             }
+            "host" => {
+                if host_header.is_some() {
+                    return Err(err("duplicate host header"));
+                }
+                host_header = Some(value.trim().to_owned());
+            }
             "content-length" => {
                 if length.is_some() {
                     return Err(err("duplicate content length"));
@@ -81,6 +136,10 @@ fn request(r: impl Read) -> Result<(String, Value)> {
             _ => (),
         }
     }
+    let host = host_header.ok_or_else(|| err("missing host header"))?;
+    if !valid_host(&host, expected_host) {
+        return Err(err("invalid host header"));
+    }
     let mut body = vec![0; length.unwrap_or_default()];
     reader.read_exact(&mut body)?;
     let value = if body.is_empty() {
@@ -92,8 +151,12 @@ fn request(r: impl Read) -> Result<(String, Value)> {
     };
     Ok((route, value))
 }
-fn handle<B: ModelBackend>(e: &mut Engine<B>, stream: &mut (impl Read + Write)) -> Result<()> {
-    let response = request(&mut *stream).and_then(|(r, v)| dispatch(e, &r, &v));
+fn handle<B: ModelBackend>(
+    e: &mut Engine<B>,
+    stream: &mut (impl Read + Write),
+    expected_host: Option<SocketAddr>,
+) -> Result<()> {
+    let response = request(&mut *stream, expected_host).and_then(|(r, v)| dispatch(e, &r, &v));
     let (status, body) = match response {
         Ok(v) => ("200 OK", v),
         Err(e) => ("400 Bad Request", json!({"error":e.to_string()})),
@@ -143,18 +206,56 @@ mod tests {
     use super::*;
     #[test]
     fn limits() {
+        let addr: SocketAddr = "127.0.0.1:11439".parse().unwrap();
         for h in [
-            "Content-Length: 4194305",
-            "Content-Length: 1\r\nContent-Length: 1",
-            "Transfer-Encoding: chunked",
-            "Content-Length: -1",
-            "Origin: null",
+            "Host: 127.0.0.1:11439\r\nContent-Length: 4194305",
+            "Host: 127.0.0.1:11439\r\nContent-Length: 1\r\nContent-Length: 1",
+            "Host: 127.0.0.1:11439\r\nTransfer-Encoding: chunked",
+            "Host: 127.0.0.1:11439\r\nContent-Length: -1",
+            "Host: 127.0.0.1:11439\r\nOrigin: null",
+            "Host: evil.example:11439\r\nContent-Length: 1",
+            "Host: 127.0.0.1:11439\r\nHost: localhost:11439\r\nContent-Length: 1",
+            "Content-Length: 1",
         ] {
-            assert!(request(format!("POST / HTTP/1.1\r\n{h}\r\n\r\nx").as_bytes()).is_err())
+            assert!(
+                request(format!("POST / HTTP/1.1\r\n{h}\r\n\r\nx").as_bytes(), Some(addr)).is_err(),
+                "expected rejection for headers: {h}"
+            );
         }
         assert_eq!(
-            request(&b"GET /health HTTP/1.1\r\n\r\n"[..]).unwrap().0,
+            request(
+                &b"GET /health HTTP/1.1\r\nHost: 127.0.0.1:11439\r\n\r\n"[..],
+                Some(addr)
+            )
+            .unwrap()
+            .0,
             "GET /health"
+        );
+        assert_eq!(
+            request(
+                &b"GET /health HTTP/1.1\r\nHost: localhost:11439\r\n\r\n"[..],
+                Some(addr)
+            )
+            .unwrap()
+            .0,
+            "GET /health"
+        );
+        assert!(
+            request(&b"GET /health HTTP/1.1\r\n\r\n"[..], Some(addr)).is_err()
+        );
+        assert!(
+            request(
+                &b"GET /health HTTP/1.1\r\nHost: evil.example:11439\r\n\r\n"[..],
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            request(
+                &b"GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n"[..],
+                None
+            )
+            .is_ok()
         );
     }
     #[test]

@@ -33,6 +33,7 @@ impl Drop for Temp {
 
 fn tone(path: &Path, adapter: &[u8]) {
     let mut w = ZeroPackWriter::new(ModuleKind::Tone);
+    w.base_model_blake3 = [77; 32];
     w.add_section(ManifestJson, Raw, b"{}").unwrap();
     w.add_section(LoraGguf, Raw, adapter).unwrap();
     w.write(path).unwrap();
@@ -84,7 +85,12 @@ fn module_round_trips() {
         (Tone, vec![LoraGguf]),
     ] {
         let mut w = ZeroPackWriter::new(kind);
-        w.base_model_blake3 = [77; 32];
+        let types: Vec<_> = std::iter::once(ManifestJson)
+            .chain(required.iter().copied())
+            .collect();
+        if kind.requires_base_model_lock(&types) {
+            w.base_model_blake3 = [77; 32];
+        }
         w.add_section(ManifestJson, Raw, b"{}").unwrap();
         assert!(w.write(tmp.path()).is_err());
         for t in required {
@@ -379,4 +385,76 @@ fn oversized_zstd_window() {
         .unwrap()
         .decode_zstd(EvalSuite)
         .is_err());
+}
+
+#[test]
+fn base_model_lock_enforced_per_kind() {
+    let tmp = Temp::new();
+    for (kind, sec) in [
+        (ModuleKind::Tone, LoraGguf),
+        (ModuleKind::Language, LoraGguf),
+        (ModuleKind::Turbo, ExtraWeights),
+        (ModuleKind::Judge, ProbeHead),
+    ] {
+        let mut w = ZeroPackWriter::new(kind);
+        w.add_section(ManifestJson, Raw, b"{}").unwrap();
+        w.add_section(sec, Raw, b"payload").unwrap();
+        assert_eq!(w.write(tmp.path()), Err(Error::MissingBaseModelLock(kind)));
+        w.base_model_blake3 = [0x11; 32];
+        w.write(tmp.path()).unwrap();
+        assert_eq!(ZeroPackPack::open(tmp.path()).unwrap().kind(), kind);
+    }
+    let mut skill = ZeroPackWriter::new(ModuleKind::Skill);
+    skill.add_section(ManifestJson, Raw, b"{}").unwrap();
+    skill.add_section(LoraGguf, Raw, b"lora").unwrap();
+    skill.add_section(GrammarSchema, Raw, b"{}").unwrap();
+    assert_eq!(
+        skill.write(tmp.path()),
+        Err(Error::MissingBaseModelLock(ModuleKind::Skill))
+    );
+    for (kind, sec) in [
+        (ModuleKind::Bridge, LuauScript),
+        (ModuleKind::Sense, ExtraWeights),
+    ] {
+        let mut w = ZeroPackWriter::new(kind);
+        w.base_model_blake3 = [0x22; 32];
+        w.add_section(ManifestJson, Raw, b"{}").unwrap();
+        w.add_section(sec, Raw, b"payload").unwrap();
+        assert_eq!(
+            w.write(tmp.path()),
+            Err(Error::UnexpectedBaseModelLock(kind))
+        );
+    }
+    let mut kb = ZeroPackWriter::new(ModuleKind::Knowledge);
+    kb.base_model_blake3 = [0x33; 32];
+    kb.add_section(ManifestJson, Raw, b"{}").unwrap();
+    kb.add_section(MicroIndexDb, Raw, b"idx").unwrap();
+    kb.add_section(KbZstdBlocks, Zstd, b"blk").unwrap();
+    assert_eq!(
+        kb.write(tmp.path()),
+        Err(Error::UnexpectedBaseModelLock(ModuleKind::Knowledge))
+    );
+}
+
+#[test]
+fn safe_open_survives_external_mutation_and_install_validated_is_atomic() {
+    let tmp = Temp::new();
+    tone(&tmp.path(), b"stable-bytes");
+    let opened = ZeroPackPack::open(tmp.path()).unwrap();
+    // Truncating the external source file must not invalidate safe `open()`.
+    fs::write(tmp.path(), b"truncated").unwrap();
+    assert_eq!(opened.raw_section(LoraGguf).unwrap(), b"stable-bytes");
+
+    let store = ImmutablePackStore::new(&tmp.0);
+    tone(&tmp.path(), b"valid-v1");
+    let first = store.install(&tmp.path(), "atom").unwrap();
+
+    tone(&tmp.path(), b"rejected-v2");
+    let err: Result<InstalledPack, Error> =
+        store.install_validated(&tmp.path(), "atom", |_, _| Err(Error::InvalidGeneration));
+    assert_eq!(err.unwrap_err(), Error::InvalidGeneration);
+    assert_eq!(
+        fs::read_to_string(tmp.0.join("packs/atom/active")).unwrap(),
+        first.generation
+    );
 }

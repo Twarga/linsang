@@ -50,6 +50,12 @@ from transformers import (
 MODEL_ID = "LiquidAI/LFM3-1.7B"
 DETECTOR_BASE = "answerdotai/ModernBERT-base"
 DATASET_REPO = "poseljacob/tweet-human-vs-ai-v5"
+CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
+
+
+def is_closed_llm_source(src: str) -> bool:
+    low = src.strip().lower()
+    return any(tok in low for tok in CLOSED_LLM_TOKENS)
 OUT_DIR = Path(os.environ.get("LINSANG_OUT_DIR", "/content/out"))
 RAW_EVAL_PREDS = Path(os.environ.get("RAW_EVAL_PREDS", "/content/raw_lfm3_humanvoice_preds.jsonl"))
 CKPT_DIR = OUT_DIR / "humanpulse_v2_ckpt"
@@ -342,6 +348,12 @@ def main() -> None:
     h_train_rows = load_jsonl(hf_hub_download(DATASET_REPO, "human_vs_ai_train_v5.jsonl", repo_type="dataset"))
     h_eval_rows = load_jsonl(hf_hub_download(DATASET_REPO, "human_vs_ai_eval_v5.jsonl", repo_type="dataset"))
 
+    # Strict zero-closed-LLM training firewall: exclude all Opus/Claude/GPT/Gemini/OpenAI/Anthropic rows.
+    excluded_closed = sum(1 for r in h_train_rows if is_closed_llm_source(str(r.get("source", ""))))
+    h_train_rows = [r for r in h_train_rows if not is_closed_llm_source(str(r.get("source", "")))]
+    assert not any(is_closed_llm_source(str(r.get("source", ""))) for r in h_train_rows), "closed-LLM leak in h_train_rows!"
+    print(f"[hp-v2] zero-closed-LLM filter: excluded={excluded_closed} remaining_h_train={len(h_train_rows)}", flush=True)
+
     # Strict unseen eval authors (exclude upstream @jacob_posel overlap).
     h_train_authors = {str(r["author"]) for r in h_train_rows}
     strict_eval_rows = [r for r in h_eval_rows if str(r["author"]) not in h_train_authors]
@@ -438,7 +450,7 @@ def main() -> None:
         if cf1 > best_tf1:
             best_tf1, best_thr = cf1, round(float(thr), 4)
     (CKPT_DIR / "temperature.json").write_text(
-        json.dumps({"temperature": temp, "inner_val_f1_threshold": best_thr, "max_length": MAX_LENGTH, "base_model": DETECTOR_BASE, "version": "v2_with_lfm3_hard_negs"}, indent=2) + "\n",
+        json.dumps({"temperature": temp, "inner_val_f1_threshold": best_thr, "max_length": MAX_LENGTH, "base_model": DETECTOR_BASE, "version": "v2_clean_zero_closed_llm"}, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -450,6 +462,9 @@ def main() -> None:
     n_s = len(strict_eval_rows)
     strict_res = summarize_eval(ev_probs[:n_s], ev_labels[:n_s], strict_eval_rows, best_thr)
     combined_res = summarize_eval(ev_probs, ev_labels, ev_rows_all, best_thr) if lfm3_eval_negs else None
+    open_mask = np.array([not is_closed_llm_source(str(r.get("source", ""))) for r in ev_rows_all], dtype=bool)
+    open_rows = [r for r, m in zip(ev_rows_all, open_mask) if m]
+    strict_open_plus_lfm3 = summarize_eval(ev_probs[open_mask], ev_labels[open_mask], open_rows, best_thr)
     lfm3_raw_stats = None
     if lfm3_eval_negs:
         lp = ev_probs[n_s:]
@@ -464,15 +479,19 @@ def main() -> None:
             tf.add(CKPT_DIR, arcname="humanpulse_v2_ckpt")
 
     metrics = {
-        "task": "P2-HUMANPULSE-V2",
+        "task": "P2-HUMANPULSE-V2-CLEAN",
         "base_model": DETECTOR_BASE,
         "dataset": DATASET_REPO,
+        "excluded_closed_llm_train_rows": excluded_closed,
+        "zero_closed_llm_train_verified": True,
+        "train_source_counts": dict(sorted(Counter(str(r.get("source", "human" if int(r["label"]) == 1 else "ai")) for r in combined_train).items())),
         "added_lfm3_raw_train_negs": len(lfm3_negs),
         "best_epoch": best_ep,
         "best_inner_val_auroc": round(best_auc, 6),
         "temperature": temp,
         "inner_val_threshold": best_thr,
-        "strict_unseen_eval_244": strict_res,
+        "strict_unseen_open_plus_lfm3": strict_open_plus_lfm3,
+        "strict_unseen_eval_244_zero_shot_opus": strict_res,
         "strict_unseen_plus_lfm3_raw": combined_res,
         "lfm3_raw_eval_detection": lfm3_raw_stats,
         "epoch_history": history,
@@ -480,7 +499,7 @@ def main() -> None:
         "elapsed_seconds": round(time.time() - t0, 2),
     }
     METRICS_PATH.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-    print(f"[hp-v2] DONE strict244_auroc={strict_res['auroc']:.4f} lfm3_raw_catch={lfm3_raw_stats} elapsed={metrics['elapsed_seconds']}s", flush=True)
+    print(f"[hp-v2] DONE open_plus_lfm3_auroc={strict_open_plus_lfm3['auroc']:.4f} strict244_zs_opus_auroc={strict_res['auroc']:.4f} lfm3_raw_catch={lfm3_raw_stats} elapsed={metrics['elapsed_seconds']}s", flush=True)
 
 
 if __name__ == "__main__":

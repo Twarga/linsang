@@ -202,7 +202,7 @@
       "phase": 5,
       "title": "Final security, memory-safety, and open-source release review",
       "category": "security_review",
-      "status": "pending",
+      "status": "in_progress",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "0 critical/high security or UB findings; HF release cards & SDK docs verified",

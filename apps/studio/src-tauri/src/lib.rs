@@ -49,7 +49,30 @@ fn parse_http_response(raw: &[u8]) -> Result<(u16, Vec<u8>), String> {
         .ok_or_else(|| format!("malformed HTTP status line '{status_line}'"))?
         .parse()
         .map_err(|e| format!("invalid HTTP status code: {e}"))?;
+    let mut content_length: Option<usize> = None;
+    for line in lines {
+        if let Some((name, val)) = line.split_once(':') {
+            if name.trim().eq_ignore_ascii_case("content-length") {
+                if content_length.is_some() {
+                    return Err("malformed HTTP response: duplicate Content-Length".to_string());
+                }
+                let n = val
+                    .trim()
+                    .parse::<usize>()
+                    .map_err(|e| format!("invalid HTTP Content-Length: {e}"))?;
+                content_length = Some(n);
+            }
+        }
+    }
     let body = raw[header_end + marker.len()..].to_vec();
+    if let Some(expected) = content_length {
+        if body.len() != expected {
+            return Err(format!(
+                "HTTP response body length mismatch: expected {expected} bytes, got {}",
+                body.len()
+            ));
+        }
+    }
     Ok((status, body))
 }
 
@@ -94,9 +117,10 @@ fn send_loopback_request(
     stream.flush().map_err(|e| e.to_string())?;
 
     let mut raw = Vec::new();
-    let mut limited = stream.take((MAX_RESPONSE_BYTES + 65_536) as u64);
+    let limit = MAX_RESPONSE_BYTES + 65_536;
+    let mut limited = stream.take((limit + 1) as u64);
     limited.read_to_end(&mut raw).map_err(|e| e.to_string())?;
-    if raw.len() > MAX_RESPONSE_BYTES + 65_536 {
+    if raw.len() > limit {
         return Err("daemon response exceeded 4 MiB".to_string());
     }
 
@@ -172,8 +196,8 @@ mod tests {
         assert!(parse_loopback_addr("127.0.0.1:11439").is_ok());
         assert!(parse_loopback_addr("[::1]:11439").is_ok());
         assert!(parse_loopback_addr("0.0.0.0:11439").is_err());
-        assert!(parse_loopback_addr("192.168.1.50:11439").is_err());
-        assert!(parse_loopback_addr("8.8.8.8:80").is_err());
+        assert!(parse_loopback_addr("192.0.2.50:11439").is_err());
+        assert!(parse_loopback_addr("198.51.100.10:80").is_err());
         assert!(parse_loopback_addr("not-an-addr").is_err());
     }
 
@@ -237,5 +261,29 @@ mod tests {
         let (status, body) = parse_http_response(b"HTTP/1.1 400 Bad Request\r\n\r\n{\"error\":\"bad\"}").unwrap();
         assert_eq!(status, 400);
         assert_eq!(body, br#"{"error":"bad"}"#);
+        assert!(parse_http_response(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nshort").is_err());
+        assert!(parse_http_response(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\nok").is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_daemon_response() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let server = std::thread::spawn(move || {
+            if let Ok((mut sock, _)) = listener.accept() {
+                let mut req = [0u8; 512];
+                let _ = sock.read(&mut req);
+                let pad = vec![b'a'; MAX_RESPONSE_BYTES + 66_000];
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    pad.len()
+                );
+                let _ = sock.write_all(head.as_bytes());
+                let _ = sock.write_all(&pad);
+            }
+        });
+        let err = send_loopback_request(addr, "GET", "/health", None).unwrap_err();
+        assert!(err.contains("exceeded"), "unexpected error: {err}");
+        let _ = server.join();
     }
 }

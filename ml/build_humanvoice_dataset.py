@@ -17,10 +17,16 @@ import humanvoice_rubric as rubric
 
 REPO = "poseljacob/tweet-human-vs-ai-v5"
 BASE_URL = f"https://huggingface.co/datasets/{REPO}/resolve/main"
+CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
 HUMANVOICE_SYSTEM = (
     "Write one natural, authentic tweet matching the prompt. "
     "Output only the tweet text with no quotes, hashtags spam, or preamble."
 )
+
+
+def is_closed_llm_source(src: str) -> bool:
+    low = src.strip().lower()
+    return any(tok in low for tok in CLOSED_LLM_TOKENS)
 
 
 def fetch(cache_dir: Path, filename: str) -> Path:
@@ -87,6 +93,7 @@ def main() -> None:
 
     dpo_pairs = []
     source_counts: dict[str, int] = {}
+    excluded_closed = 0
     for gid, items in sorted(by_group.items()):
         humans = [x for x in items if int(x["label"]) == 1]
         ais = [x for x in items if int(x["label"]) == 0]
@@ -97,6 +104,9 @@ def main() -> None:
         prompt = f"Write a short, authentic tweet based on this spark: {spark}" if spark else "Write one natural, authentic tweet."
         for idx, ai in enumerate(ais):
             src = str(ai.get("source", "ai"))
+            if is_closed_llm_source(src):
+                excluded_closed += 1
+                continue
             source_counts[src] = source_counts.get(src, 0) + 1
             dpo_pairs.append(
                 {
@@ -110,6 +120,7 @@ def main() -> None:
                     "rejected": str(ai["text"]).strip(),
                 }
             )
+    assert not any(is_closed_llm_source(str(p.get("rejected_source", ""))) for p in dpo_pairs), "closed-LLM leak in dpo_pairs!"
 
     def dump(name: str, items: list[dict[str, Any]]) -> None:
         with open(args.out_dir / name, "w", encoding="utf-8") as f:
@@ -134,6 +145,8 @@ def main() -> None:
         "sft_rows": len(sft_rows),
         "dpo_pairs": len(dpo_pairs),
         "dpo_rejected_source_counts": dict(sorted(source_counts.items())),
+        "excluded_closed_llm_rows": excluded_closed,
+        "zero_closed_llm_train_verified": True,
         "strict_unseen_eval_authors_count": len(strict_unseen_authors),
         "strict_unseen_overlap_with_train": 0,
         "rubric_audit": rubric_audit,

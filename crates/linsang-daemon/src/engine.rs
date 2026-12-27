@@ -38,8 +38,15 @@ fn section(pack: &ZeroPackPack, t: S) -> Result<Option<&[u8]>> {
 }
 impl Lens {
     fn read(pack: ZeroPackPack, base: Digest) -> Result<Self> {
+        let types: Vec<_> = pack.sections().iter().map(|e| e.section_type).collect();
+        pack.kind()
+            .validate_base_model_lock(&types, pack.header().base_model_blake3)?;
         let lock = pack.header().base_model_blake3;
-        if lock != [0; 32] && lock != base {
+        if pack.kind().requires_base_model_lock(&types) {
+            if lock != base {
+                return Err(err("pack requires a different base GGUF"));
+            }
+        } else if lock != [0; 32] && lock != base {
             return Err(err("pack requires a different base GGUF"));
         }
         let system = section(&pack, S::PromptSystem)?
@@ -193,10 +200,15 @@ impl<B: ModelBackend> Engine<B> {
         if !path.is_file() {
             return Err(err("expected a pack file"));
         }
-        let source = ZeroPackPack::open(path)?;
-        source.verify_all_sections()?;
-        Lens::read(source, self.backend.metadata().base_gguf_blake3)?;
-        let p = ImmutablePackStore::new(&self.root).install(path, id)?;
+        let base = self.backend.metadata().base_gguf_blake3;
+        let p = ImmutablePackStore::new(&self.root).install_validated(
+            path,
+            id,
+            |staged_pack, _staged_lora| -> Result<()> {
+                Lens::read(staged_pack.clone(), base)?;
+                Ok(())
+            },
+        )?;
         self.mount(id)?;
         Ok(json!({"id":id,"generation":p.generation}))
     }
@@ -567,6 +579,38 @@ mod tests {
         let packet = e.query(None, "invoice", 999)?;
         assert!(packet["rendered"].as_str().unwrap().contains("cents"));
         assert_eq!(packet["token_budget"], 450);
+        drop(e);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+    #[test]
+    fn install_rejects_mismatched_base_without_publishing_active() -> Result<()> {
+        let dir = root("bad-base");
+        fs::create_dir_all(&dir)?;
+        let path = dir.join("tone.lnsg");
+        let mut w = ZeroPackWriter::new(ModuleKind::Tone);
+        w.base_model_blake3 = [0xAA; 32];
+        w.add_section(S::ManifestJson, Compression::Raw, br#"{"id":"tone"}"#)?;
+        w.add_section(S::LoraGguf, Compression::Raw, b"adapter")?;
+        w.write(&path)?;
+        let mut e = Engine::new(
+            MockBackend::new(vec![]),
+            dir.clone(),
+            &dir,
+            autogear::detect(),
+        )?;
+        assert!(e.install("tone", &path).is_err());
+        assert!(!dir.join("packs/tone/active").exists());
+        assert!(e.packs().is_empty());
+        // Fresh restart succeeds because no invalid active pointer was published.
+        let restarted = Engine::new(
+            MockBackend::new(vec![]),
+            dir.clone(),
+            &dir,
+            autogear::detect(),
+        )?;
+        assert!(restarted.packs().is_empty());
+        drop(restarted);
         drop(e);
         fs::remove_dir_all(dir)?;
         Ok(())

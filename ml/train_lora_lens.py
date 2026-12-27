@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import humanvoice_rubric as hv_rubric
 
 MODEL_ID = "LiquidAI/LFM3-1.7B"
+CLOSED_LLM_TOKENS = ("opus", "claude", "gpt", "gemini", "openai", "anthropic")
 HF_PATH_FILE = Path("/content/hf_lfm3_path.txt")
 CONVERT_SCRIPT = Path("/content/llama_lora_tools/convert_lora_to_gguf.py")
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "in_proj", "out_proj", "w1", "w2", "w3"]
@@ -415,8 +416,15 @@ def main() -> None:
 
     # Load and encode DPO pairs.
     dpo_raw = load_jsonl(args.dpo_jsonl)
+    if args.lens == "humanvoice":
+        for row in dpo_raw:
+            src = str(row.get("rejected_source", "")).strip().lower()
+            assert not any(tok in src for tok in CLOSED_LLM_TOKENS), f"closed-LLM source blocked in HumanVoice DPO: {src}"
     if args.lens == "humanvoice" and args.extra_dpo_negatives and args.extra_dpo_negatives.exists():
         extra = load_jsonl(args.extra_dpo_negatives)
+        for row in extra:
+            src = str(row.get("rejected_source", "")).strip().lower()
+            assert not any(tok in src for tok in CLOSED_LLM_TOKENS), f"closed-LLM source blocked in extra DPO: {src}"
         random.Random(args.seed).shuffle(dpo_raw)
         random.Random(args.seed).shuffle(extra)
         half = args.max_dpo_pairs // 2

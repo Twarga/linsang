@@ -88,13 +88,10 @@ impl ZeroPackWriter {
     }
 
     pub fn write(&self, path: impl AsRef<Path>) -> Result<ZeroPackHeader, Error> {
-        self.kind.validate_sections(
-            &self
-                .sections
-                .iter()
-                .map(|(e, _)| e.section_type)
-                .collect::<Vec<_>>(),
-        )?;
+        let types: Vec<_> = self.sections.iter().map(|(e, _)| e.section_type).collect();
+        self.kind.validate_sections(&types)?;
+        self.kind
+            .validate_base_model_lock(&types, self.base_model_blake3)?;
         // Each type is unique, so the count fits in u32 and is below the format cap.
         let count = self.sections.len() as u32;
         let mut cursor = wire::directory_end(count)?;
@@ -131,16 +128,55 @@ impl ZeroPackWriter {
 }
 
 #[derive(Debug, Clone)]
+enum PackBacking {
+    Owned(Arc<[u8]>),
+    Mapped(Arc<Mmap>),
+}
+
+impl AsRef<[u8]> for PackBacking {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            Self::Owned(bytes) => bytes,
+            Self::Mapped(map) => map,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct ZeroPackPack {
-    map: Arc<Mmap>,
+    backing: PackBacking,
     header: ZeroPackHeader,
     kind: ModuleKind,
     entries: Vec<SectionEntry>,
 }
 
 impl ZeroPackPack {
-    /// Mount an immutable file. Keep its contents and length stable for all clones.
+    /// Open an untrusted or external file into owned memory so concurrent
+    /// modification or truncation of `path` cannot cause UB.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
+        let mut file = File::open(path)?;
+        let len = file.metadata()?.len();
+        if len < 128 {
+            return Err(Error::DirectoryOutOfBounds {
+                dir_end: 128,
+                total_size: len,
+            });
+        }
+        if len > isize::MAX as u64 {
+            return Err(Error::FileTooLarge(len));
+        }
+        let mut buf = Vec::with_capacity(len as usize);
+        file.read_to_end(&mut buf)?;
+        Self::from_backing(PackBacking::Owned(Arc::from(buf)))
+    }
+
+    /// Map a file read-only without copying.
+    ///
+    /// # Safety
+    /// The caller must guarantee the underlying file is never modified,
+    /// truncated, or replaced in place for the lifetime of this pack and
+    /// all clones derived from it (e.g., sealed files inside `ImmutablePackStore`).
+    pub unsafe fn open_mmap_unchecked(path: impl AsRef<Path>) -> Result<Self, Error> {
         let file = File::open(path)?;
         let len = file.metadata()?.len();
         if len < 128 {
@@ -152,9 +188,13 @@ impl ZeroPackPack {
         if len > isize::MAX as u64 {
             return Err(Error::FileTooLarge(len));
         }
-        // SAFETY: whole-file, read-only mapping. Store files are published by
-        // rename and never modified. Direct callers must likewise keep files stable.
+        // SAFETY: guaranteed by caller's immutability contract.
         let map = Arc::new(unsafe { Mmap::map(&file)? });
+        Self::from_backing(PackBacking::Mapped(map))
+    }
+
+    fn from_backing(backing: PackBacking) -> Result<Self, Error> {
+        let map = backing.as_ref();
         let bytes = map
             .get(..128)
             .ok_or(Error::InvalidRange)?
@@ -184,7 +224,9 @@ impl ZeroPackPack {
             }
             entries.push(entry);
         }
-        kind.validate_sections(&entries.iter().map(|e| e.section_type).collect::<Vec<_>>())?;
+        let types: Vec<_> = entries.iter().map(|e| e.section_type).collect();
+        kind.validate_sections(&types)?;
+        kind.validate_base_model_lock(&types, header.base_model_blake3)?;
         ranges.sort_unstable();
         let mut last = dir_end;
         for (start, end) in ranges {
@@ -200,7 +242,7 @@ impl ZeroPackPack {
             return Err(Error::InvalidPadding);
         }
         Ok(Self {
-            map,
+            backing,
             header,
             kind,
             entries,
@@ -217,11 +259,12 @@ impl ZeroPackPack {
         &self.entries
     }
     pub fn file_blake3(&self) -> blake3::Hash {
-        blake3::hash(&self.map)
+        blake3::hash(self.backing.as_ref())
     }
 
     fn stored(&self, entry: &SectionEntry) -> Result<&[u8], Error> {
-        self.map
+        self.backing
+            .as_ref()
             .get(entry.offset as usize..entry.end()? as usize)
             .ok_or(Error::InvalidRange)
     }

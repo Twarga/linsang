@@ -107,6 +107,32 @@ impl ModuleKind {
         }
         Ok(())
     }
+
+    /// Whether `LNSG-SPEC.md` §5 mandates a non-zero `base_model_blake3` lock.
+    pub fn requires_base_model_lock(self, types: &[SectionType]) -> bool {
+        match self {
+            Self::Skill | Self::Turbo | Self::Language | Self::Tone => true,
+            Self::Judge => types.contains(&ProbeHead),
+            Self::Knowledge | Self::Sense | Self::Bridge => false,
+        }
+    }
+
+    /// Validate kind-specific `base_model_blake3` requirements.
+    pub fn validate_base_model_lock(
+        self,
+        types: &[SectionType],
+        base_model_blake3: [u8; 32],
+    ) -> Result<(), Error> {
+        let is_zero = base_model_blake3 == [0; 32];
+        if self.requires_base_model_lock(types) {
+            if is_zero {
+                return Err(Error::MissingBaseModelLock(self));
+            }
+        } else if self != Self::Judge && !is_zero {
+            return Err(Error::UnexpectedBaseModelLock(self));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

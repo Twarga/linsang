@@ -106,6 +106,8 @@ pub enum ZeroPackError {
     InvalidFrame,
     InvalidPackId,
     InvalidGeneration,
+    MissingBaseModelLock(ModuleKind),
+    UnexpectedBaseModelLock(ModuleKind),
     /// Header magic bytes do not match [`ZEROPACK_MAGIC`].
     InvalidMagic,
     /// Wire format version is unsupported.
@@ -166,7 +168,7 @@ pub struct ZeroPackHeader {
     /// BLAKE3 digest over canonical header bytes `[0..24] || [56..128]`
     /// concatenated with the full section directory `[128..dir_end]`.
     pub header_dir_blake3: [u8; 32],
-    /// BLAKE3 digest of the target base model GGUF (`[0; 32]` if model-agnostic).
+    /// BLAKE3 digest of the target base model GGUF (required non-zero for locked kinds).
     pub base_model_blake3: [u8; 32],
     /// Reserved bytes (MUST be zero-filled in v1.0).
     pub reserved: [u8; 40],
