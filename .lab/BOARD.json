@@ -85,13 +85,13 @@
       "phase": 1,
       "title": "Build DocVault schema verifier and locked Eval Gauntlets for all 3 launch lenses",
       "category": "rust_core",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "Locked JSONL gauntlets for SiteForge (50), HumanVoice (327 unseen), DocVault (200)",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": ""
+      "notes": "DocVault (3 unit + 200/200 gauntlet check), KB-Pack (.lnsg-kb round-trip CLI), and locked Phase 1 evals passed DeepSeek cross-family audit."
     },
     {
       "id": "P2-BASELINES",
