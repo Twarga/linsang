@@ -126,8 +126,29 @@ def clear_hf_cache(repo_id: str) -> None:
         print(f"[rival] cleared cache {target.name}", flush=True)
 
 
-def load_model_and_tok(repo_id: str, dtype):
+def make_quant_config(use_4bit: bool, compute_dtype):
+    if not use_4bit:
+        return None
+    from transformers import BitsAndBytesConfig
+
+    return BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_compute_dtype=compute_dtype,
+    )
+
+
+def load_model_and_tok(repo_id: str, dtype, use_4bit: bool):
     # Try standard AutoModelForCausalLM first, then AutoModelForImageTextToText (for multimodal unified checkpoints).
+    qcfg = make_quant_config(use_4bit, dtype)
+    kwargs: dict = {"device_map": {"": 0}}
+    if qcfg is not None:
+        kwargs["quantization_config"] = qcfg
+        kwargs["dtype"] = dtype
+    else:
+        kwargs["dtype"] = dtype
+
     attempts = [
         ("causal", False),
         ("vlm", False),
@@ -142,9 +163,8 @@ def load_model_and_tok(repo_id: str, dtype):
 
                 model = AutoModelForImageTextToText.from_pretrained(
                     repo_id,
-                    dtype=dtype,
-                    device_map="cuda",
                     trust_remote_code=remote,
+                    **kwargs,
                 ).eval()
                 try:
                     tok = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=remote)
@@ -154,16 +174,21 @@ def load_model_and_tok(repo_id: str, dtype):
             else:
                 model = AutoModelForCausalLM.from_pretrained(
                     repo_id,
-                    dtype=dtype,
-                    device_map="cuda",
                     trust_remote_code=remote,
+                    **kwargs,
                 ).eval()
                 tok = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=remote)
-            print(f"[rival] loaded {repo_id} via {kind} remote={remote} class={type(model).__name__}", flush=True)
+            print(
+                f"[rival] loaded {repo_id} via {kind} remote={remote} 4bit={use_4bit} class={type(model).__name__}",
+                flush=True,
+            )
             return model, tok, f"{kind}_remote={remote}"
         except Exception as exc:
             last_err = exc
-            print(f"[rival] attempt {kind} remote={remote} failed for {repo_id}: {type(exc).__name__}: {str(exc)[:220]}", flush=True)
+            print(
+                f"[rival] attempt {kind} remote={remote} 4bit={use_4bit} failed for {repo_id}: {type(exc).__name__}: {str(exc)[:220]}",
+                flush=True,
+            )
             gc.collect()
             torch.cuda.empty_cache()
     raise RuntimeError(f"all load attempts failed for {repo_id}: {last_err}")
@@ -217,20 +242,22 @@ def gen_batch(model, tok, prompts: list[str], max_new: int, eos_ids: list[int], 
     return results
 
 
-def choose_rivals(vram_gb: float) -> list[tuple[str, str, float]]:
-    # Group 1: ~12B dense
-    rivals = [("gemma4_12b", "google/gemma-4-12B-it", 12.0)]
-    # Group 2: Inkling 2 Mini (fallback skipped cleanly if unsupported)
-    rivals.append(("inkling2_mini", "thinkingmachines/Inkling-2-Mini", 0.0))
-    # Group 3: Qwen4-35B-A3B if VRAM >= 70 GB and class exists; else Qwen3-30B-A3B / Qwen3-14B / Qwen3.5-9B
-    if vram_gb >= 70.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
-        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 35.0))
-    elif vram_gb >= 60.0 and hasattr(transformers, "Qwen3MoeForCausalLM"):
-        rivals.append(("qwen3_30b_a3b", "Qwen/Qwen3-30B-A3B", 30.0))
-    elif vram_gb >= 30.0:
-        rivals.append(("qwen3_14b", "Qwen/Qwen3-14B", 14.0))
+def choose_rivals(vram_gb: float) -> list[tuple[str, str, float, bool]]:
+    # Group 1: 12B dense
+    rivals: list[tuple[str, str, float, bool]] = [
+        ("gemma4_12b", "google/gemma-4-12B-it", 12.0, vram_gb < 34.0)
+    ]
+    # Group 2: Inkling 2 Mini (skipped cleanly if custom arch unsupported)
+    rivals.append(("inkling2_mini", "thinkingmachines/Inkling-2-Mini", 0.0, vram_gb < 22.0))
+    # Group 3: Qwen4-35B-A3B -> Qwen3-30B-A3B -> Qwen3-14B
+    if vram_gb >= 72.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
+        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 35.0, False))
+    elif vram_gb >= 22.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
+        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 35.0, True))
+    elif vram_gb >= 22.0 and hasattr(transformers, "Qwen3MoeForCausalLM"):
+        rivals.append(("qwen3_30b_a3b", "Qwen/Qwen3-30B-A3B", 30.0, True))
     else:
-        rivals.append(("qwen3.5_9b", "Qwen/Qwen3.5-9B", 9.0))
+        rivals.append(("qwen3_14b", "Qwen/Qwen3-14B", 14.0, True))
     return rivals
 
 
@@ -238,6 +265,7 @@ def eval_one(
     slug: str,
     repo_id: str,
     params_b_hint: float,
+    use_4bit: bool,
     evals_dir: Path,
     hv_rows: list[dict],
     out_dir: Path,
@@ -245,8 +273,8 @@ def eval_one(
     bs: int,
 ) -> dict:
     t0 = time.time()
-    print(f"\n=== RIVAL {slug}: {repo_id} ===", flush=True)
-    model, tok, load_mode = load_model_and_tok(repo_id, dtype)
+    print(f"\n=== RIVAL {slug}: {repo_id} (4bit={use_4bit}) ===", flush=True)
+    model, tok, load_mode = load_model_and_tok(repo_id, dtype, use_4bit)
     try:
         tok.padding_side = "left"
         if tok.pad_token_id is None:
@@ -330,6 +358,7 @@ def eval_one(
             "model_id": repo_id,
             "status": "ok",
             "load_mode": load_mode,
+            "quantization": "4bit_nf4" if use_4bit else str(dtype),
             "params_b": round(total_params / 1e9, 2) if total_params else params_b_hint,
             "dtype": str(dtype),
             "transformers_version": transformers.__version__,
@@ -375,9 +404,9 @@ def main() -> None:
         "rivals": [],
     }
     qwen_done = False
-    for slug, repo_id, pb in rivals:
+    for slug, repo_id, pb, use_4bit in rivals:
         try:
-            meta = eval_one(slug, repo_id, pb, args.evals_dir, hv_rows, args.out_dir, dtype, args.batch_size)
+            meta = eval_one(slug, repo_id, pb, use_4bit, args.evals_dir, hv_rows, args.out_dir, dtype, args.batch_size)
             summary["rivals"].append(meta)
             if slug.startswith("qwen"):
                 qwen_done = True
@@ -388,11 +417,39 @@ def main() -> None:
             if slug.startswith("qwen") and not qwen_done and slug != "qwen3_14b":
                 print("[p5] trying fallback Qwen/Qwen3-14B ...", flush=True)
                 try:
-                    meta = eval_one("qwen3_14b", "Qwen/Qwen3-14B", 14.0, args.evals_dir, hv_rows, args.out_dir, dtype, args.batch_size)
+                    meta = eval_one(
+                        "qwen3_14b",
+                        "Qwen/Qwen3-14B",
+                        14.0,
+                        vram_gb < 36.0,
+                        args.evals_dir,
+                        hv_rows,
+                        args.out_dir,
+                        dtype,
+                        args.batch_size,
+                    )
                     summary["rivals"].append(meta)
                     qwen_done = True
                 except Exception as exc2:
                     summary["rivals"].append({"slug": "qwen3_14b", "model_id": "Qwen/Qwen3-14B", "status": "failed", "error": f"{type(exc2).__name__}: {str(exc2)[:300]}"})
+            if slug.startswith("qwen") and not qwen_done:
+                print("[p5] trying fallback Qwen/Qwen3.5-9B ...", flush=True)
+                try:
+                    meta = eval_one(
+                        "qwen3.5_9b",
+                        "Qwen/Qwen3.5-9B",
+                        9.0,
+                        vram_gb < 24.0,
+                        args.evals_dir,
+                        hv_rows,
+                        args.out_dir,
+                        dtype,
+                        args.batch_size,
+                    )
+                    summary["rivals"].append(meta)
+                    qwen_done = True
+                except Exception as exc3:
+                    summary["rivals"].append({"slug": "qwen3.5_9b", "model_id": "Qwen/Qwen3.5-9B", "status": "failed", "error": f"{type(exc3).__name__}: {str(exc3)[:300]}"})
 
     (args.out_dir / "rivals_run_index.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     ok_count = sum(1 for r in summary["rivals"] if r.get("status") == "ok")
