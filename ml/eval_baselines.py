@@ -329,6 +329,7 @@ def score_humanpulse(texts: list[str], ckpt_dir: Path, device: torch.device) -> 
         tok.pad_token = tok.eos_token
     clf = AutoModelForSequenceClassification.from_pretrained(ckpt_dir).to(device)
     clf.eval()
+    amp_dtype = torch.bfloat16 if (device.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
     probs = []
     for start in range(0, len(texts), 32):
         batch = texts[start : start + 32]
@@ -339,7 +340,8 @@ def score_humanpulse(texts: list[str], ckpt_dir: Path, device: torch.device) -> 
             truncation=True,
             max_length=max_length,
         ).to(device)
-        logits = clf(**enc).logits.float().cpu().numpy() / temperature
+        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
+            logits = clf(**enc).logits.float().cpu().numpy() / temperature
         logits -= logits.max(axis=1, keepdims=True)
         exps = np.exp(logits)
         p_human = exps[:, 1] / exps.sum(axis=1)
@@ -354,12 +356,14 @@ def main() -> None:
     t0 = time.time()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dtype = torch.bfloat16 if (device.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
+    gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
+    RUN_META["dtype"] = str(model_dtype)
+    RUN_META["gpu"] = gpu_name
     print(
         f"[baselines] transformers={transformers.__version__} torch={torch.__version__} "
-        f"device={device} model={MODEL_ID}"
+        f"device={device} gpu={gpu_name} dtype={model_dtype} model={MODEL_ID}"
     )
-    if device.type == "cuda":
-        print(f"[baselines] gpu={torch.cuda.get_device_name(0)}")
 
     # Prefer native transformers lfm3 (>=5.23); the hub's remote modeling_lfm3.py has a broken
     # cached-decode path on 5.24 (LFM3 HF discussion #35).
@@ -396,14 +400,14 @@ def main() -> None:
 
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            MODEL_ID, dtype=torch.bfloat16, device_map="cuda", trust_remote_code=False
+            MODEL_ID, dtype=model_dtype, device_map="cuda", trust_remote_code=False
         )
         RUN_META["native"] = True
         RUN_META["use_cache"] = True
     except Exception as exc:
         print(f"[baselines] native lfm3 load failed ({exc}); falling back to remote code, no cache", flush=True)
         model = AutoModelForCausalLM.from_pretrained(
-            MODEL_ID, dtype=torch.bfloat16, device_map="cuda", trust_remote_code=True
+            MODEL_ID, dtype=model_dtype, device_map="cuda", trust_remote_code=True
         )
         RUN_META["native"] = False
         RUN_META["use_cache"] = False
