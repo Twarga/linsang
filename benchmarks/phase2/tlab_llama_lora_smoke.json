@@ -1,0 +1,42 @@
+{
+  "suite": "tlab_llama_cli_lora_smoke",
+  "runtime": "llama.cpp (build b1-827466b, CPU)",
+  "base_model": "LFM3-1.7B-Q4_K_M.gguf",
+  "all_load_ok": true,
+  "all_outputs_valid": true,
+  "adapters": [
+    {
+      "lens": "docvault",
+      "adapter": "docvault_lora_f16.gguf",
+      "adapter_bytes": 32231616,
+      "exit_code": 0,
+      "load_ok": true,
+      "prompt_tps": 54.2,
+      "generation_tps": 15.4,
+      "output_valid": true,
+      "output_snippet": "{\"doc_type\": \"receipt\", \"merchant_name\": \"Corner Cafe\", \"receipt_date\": \"2026-11-12\", \"currency\": \"USD\", \"items\": [{\"description\": \"Espresso\", \"quantity_milli\": 2000, \"unit_price_cents\": 375, \"line_total_cents\": 750}, {\"description\": \"Croissant\", \"quantity_milli\": 1000, \"unit_price_cents\": 325, \"line_total_cents\": 325}], \"tax_cents\": 86, \"tip_cents\": 100, \"total_cents\": 1261, \"payment_method\": \"Card\"}"
+    },
+    {
+      "lens": "siteforge",
+      "adapter": "siteforge_lora_f16.gguf",
+      "adapter_bytes": 32231616,
+      "exit_code": 0,
+      "load_ok": true,
+      "prompt_tps": 52.3,
+      "generation_tps": 15.5,
+      "output_valid": true,
+      "output_snippet": "{\"base_revision\": 1, \"ops\": [{\"op\": \"update\", \"target_id\": \"blk_hero_01\", \"fields\": {\"headline\": \"Fast local AI\"}}]}"
+    },
+    {
+      "lens": "humanvoice",
+      "adapter": "humanvoice_lora_f16.gguf",
+      "adapter_bytes": 32231616,
+      "exit_code": 0,
+      "load_ok": true,
+      "prompt_tps": 47.6,
+      "generation_tps": 16.0,
+      "output_valid": true,
+      "output_snippet": "Why run small local ai models on your own laptop instead of paying for cloud api?"
+    }
+  ]
+}

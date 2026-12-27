@@ -137,13 +137,13 @@
       "phase": 2,
       "title": "Loop SFT (LoRA+) -> DPO -> DAPO RLVR -> SDPO for SiteForge, HumanVoice, DocVault + Probe Heads",
       "category": "ml_train",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "colab",
       "critic": "tlab",
       "real_bar": ">=90% SiteForge & DocVault; HumanVoice beats raw AI blind on unseen authors; GGUF LoRAs exported",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "TOS firewall: colab/tlab only with deterministic Rust verifiers + open HumanPulse/d1-2B."
+      "notes": "Loop 2 ALL 5 GATES PASSED: DocVault 200=196/200 (98.0%, contract=40/40, invoice=100/100, POS receipt=56/60 vs 0/60 raw); SiteForge 50=47/50 (94.0%, gen=29/30, patch=18/20, parse=100%, dup_keys=0); HumanVoice 71=win_strict53 100.0%, win_all71 98.59%, clean_pass 98.59%, strict53 5gram=0/53, distinct_2=0.8698; route_probe.lprb=20587B acc=100.0%, truth_probe.lprb=8240B; live tlab CPU llama-cli --lora on LFM3-1.7B-Q4_K_M.gguf all 3/3 load_ok & valid (15.4-16.0 t/s)."
     },
     {
       "id": "P3-LINSANGD",

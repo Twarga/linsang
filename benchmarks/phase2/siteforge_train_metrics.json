@@ -15,33 +15,37 @@
   ],
   "lora_r": 16,
   "lora_alpha": 32,
-  "sft_train_rows": 1288,
-  "sft_val_rows": 67,
-  "sft_skipped_long": 5,
+  "sft_train_rows": 1214,
+  "sft_val_rows": 63,
+  "sft_skipped_long": 3,
   "sft_history": [
     {
       "epoch": 1,
-      "train_loss": 0.1986,
-      "val_loss": 0.07745
+      "train_loss": 0.22715,
+      "val_loss": 0.06239
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.05859,
+      "val_loss": 0.05959
     }
   ],
-  "sft_best_val_loss": 0.07745,
+  "sft_best_val_loss": 0.05959,
   "dpo_pairs": 199,
-  "dpo_loss": 0.23404,
-  "post_dpo_val_loss": 0.08167,
+  "dpo_loss": 0.23754,
+  "post_dpo_val_loss": 0.06153,
+  "s1_pass": 32,
+  "s2_pass": 31,
+  "kept_stage2": false,
   "rlvr": {
     "ran": true,
     "pool": 32,
-    "pre_pass": 17,
-    "pre_rate": 0.5312,
-    "failure_pairs": 15,
-    "kept_stage3": false,
-    "rl_loss": 0.7198,
-    "post_pass": 17,
-    "post_rate": 0.5312,
-    "post_val_loss": 0.0817
+    "pre_pass": 32,
+    "pre_rate": 1.0,
+    "failure_pairs": 0,
+    "kept_stage3": false
   },
   "gguf_file": "siteforge_lora_f16.gguf",
   "gguf_mb": 30.74,
-  "elapsed_seconds": 1870.87
+  "elapsed_seconds": 3405.93
 }
