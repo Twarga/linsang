@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download } from 'lucide-svelte';
+  import { Download } from 'lucide-svelte';
   import { api } from '../lib/api';
   import { DOCVAULT_SAMPLES, PREVIEW_INVOICE } from '../lib/fixtures';
   import type { ExtractedDocument } from '../lib/types';
@@ -52,6 +52,7 @@
   function pickSample(kind: 'invoice' | 'receipt' | 'contract'): void {
     activeSample = kind;
     rawText = DOCVAULT_SAMPLES[kind];
+    showSample();
   }
 
   function exportCsv(): void {
@@ -64,48 +65,70 @@
     URL.revokeObjectURL(url);
   }
 
-  async function extract(): Promise<void> {
-    if (!rawText.trim() || busy) return;
+  function showSample() {
+    statusError = '';
+    if (activeSample === 'receipt') {
+      doc = {
+        doc_type: 'receipt',
+        merchant_name: 'Corner Cafe',
+        receipt_date: '2026-11-12',
+        currency: 'USD',
+        items: [
+          {
+            description: 'Espresso',
+            quantity_milli: 2000,
+            unit_price_cents: 375,
+            line_total_cents: 750,
+          },
+          {
+            description: 'Almond Croissant',
+            quantity_milli: 1000,
+            unit_price_cents: 425,
+            line_total_cents: 425,
+          },
+        ],
+        tax_cents: 106,
+        tip_cents: 200,
+        total_cents: 1481,
+        payment_method: 'Card',
+      };
+    } else if (activeSample === 'contract') {
+      doc = {
+        doc_type: 'contract_summary',
+        title: 'Master Maintenance Agreement',
+        parties: ['Harborline Instruments Inc.', 'Alpine Sensor Works GmbH'],
+        effective_date: '2026-07-01',
+        expiration_date: '2027-06-30',
+        currency: 'USD',
+        contract_value_cents: 4800000,
+        auto_renew: false,
+        governing_law: 'Delaware',
+        key_obligations: [
+          'Quarterly calibration',
+          '48-hour replacement SLA',
+          'Annual firmware audit',
+        ],
+      };
+    } else {
+      doc = PREVIEW_INVOICE;
+    }
+    csvText = '';
+  }
+
+  async function extract() {
+    if (busy || !rawText.trim()) return;
     statusError = '';
     if (!live) {
-      if (activeSample === 'receipt') {
-        doc = {
-          doc_type: 'receipt',
-          merchant_name: 'Corner Cafe',
-          receipt_date: '2026-11-12',
-          currency: 'USD',
-          items: [
-            { description: 'Espresso', quantity_milli: 2000, unit_price_cents: 375, line_total_cents: 750 },
-            { description: 'Almond Croissant', quantity_milli: 1000, unit_price_cents: 425, line_total_cents: 425 },
-          ],
-          tax_cents: 106,
-          tip_cents: 200,
-          total_cents: 1481,
-          payment_method: 'Card',
-        };
-      } else if (activeSample === 'contract') {
-        doc = {
-          doc_type: 'contract_summary',
-          title: 'Master Maintenance Agreement',
-          parties: ['Harborline Instruments Inc.', 'Alpine Sensor Works GmbH'],
-          effective_date: '2026-07-01',
-          expiration_date: '2027-06-30',
-          currency: 'USD',
-          contract_value_cents: 4800000,
-          auto_renew: false,
-          governing_law: 'Delaware',
-          key_obligations: ['Quarterly calibration', '48-hour replacement SLA', 'Annual firmware audit'],
-        };
-      } else {
-        doc = PREVIEW_INVOICE;
-      }
-      csvText = '';
+      if (rawText !== DOCVAULT_SAMPLES[activeSample])
+        statusError = 'Start linsangd to extract custom documents';
+      else showSample();
       return;
     }
     busy = true;
     try {
       const jsonRes = (await api.docExtract(rawText.trim(), 'json')) as ExtractedDocument;
       doc = jsonRes;
+      csvText = '';
       const csvRes = (await api.docExtract(rawText.trim(), 'csv')) as { csv?: string };
       csvText = csvRes.csv || '';
     } catch (err) {
@@ -114,425 +137,290 @@
       busy = false;
     }
   }
+
+  const samples = [
+    ['invoice', 'Invoice'],
+    ['receipt', 'POS receipt'],
+    ['contract', 'Contract'],
+  ] as const;
+  let lines = $derived(
+    doc.doc_type === 'invoice' ? doc.line_items : doc.doc_type === 'receipt' ? doc.items : [],
+  );
+  let subtotal = $derived(lines.reduce((sum, item) => sum + item.line_total_cents, 0));
+  let drift = $derived(
+    doc.doc_type === 'contract_summary'
+      ? 0
+      : doc.total_cents -
+          doc.tax_cents -
+          (doc.doc_type === 'invoice'
+            ? doc.subtotal_cents - doc.discount_cents
+            : subtotal + doc.tip_cents),
+  );
+  let verified = $derived(
+    lines.filter(
+      (item) =>
+        Math.round((item.quantity_milli * item.unit_price_cents) / 1000) === item.line_total_cents,
+    ).length,
+  );
+  let balanced = $derived(
+    drift === 0 && (doc.doc_type !== 'invoice' || subtotal === doc.subtotal_cents),
+  );
 </script>
 
-<section class="lens">
-  <header class="lens-header">
-    <div class="title-group">
-      <h1>DocVault</h1>
-      <span class="meta mono">{doc.doc_type}</span>
+<div class="desk">
+  <header class="toolbar">
+    <h1>DocVault</h1>
+    <span class="meta">
+      50mm · {doc.doc_type === 'contract_summary' ? 'contract' : doc.doc_type}
+    </span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      {#each ['table', 'json', 'csv'] as mode}
+        <button
+          aria-pressed={viewMode === mode}
+          onclick={() => (viewMode = mode as typeof viewMode)}
+        >
+          {mode === 'table' ? 'Table' : mode.toUpperCase()}
+        </button>
+      {/each}
     </div>
-    <div class="header-actions">
-      <div class="seg" role="group" aria-label="Output format">
-        {#each ['table', 'json', 'csv'] as mode (mode)}
-          <button
-            type="button"
-            class={['seg-btn', viewMode === mode && 'active']}
-            onclick={() => (viewMode = mode as 'table' | 'json' | 'csv')}
-          >
-            {mode === 'table' ? 'Table' : mode.toUpperCase()}
+    <button class="btn" onclick={exportCsv}><Download size={14} /> Export CSV</button>
+  </header>
+  <div class="stats">
+    {#if doc.doc_type === 'contract_summary'}
+      <div>
+        Contract value<strong>{fmtMoney(doc.contract_value_cents, doc.currency)}</strong><span>
+          Exact fixed-point cents
+        </span>
+      </div>
+      <div>
+        Auto-renewal<strong>{doc.auto_renew ? 'Yes' : 'No'}</strong><span>
+          Effective {doc.effective_date}
+        </span>
+      </div>
+      <div>
+        Obligations<strong>{doc.key_obligations.length} listed</strong><span>40/40 contracts</span>
+      </div>
+    {:else}
+      <div>
+        {doc.doc_type === 'invoice' ? 'Total due' : 'Total paid'}<strong>
+          {fmtMoney(doc.total_cents, doc.currency)}
+        </strong><span>Exact fixed-point cents</span>
+      </div>
+      <div>
+        Math check<strong class={balanced ? 'ok-line' : 'err-line'}>
+          {drift === 0 && !balanced ? 'Check subtotal' : drift + '¢ drift'}
+        </strong><span>
+          {doc.doc_type === 'invoice' ? 'subtotal + tax - discount' : 'subtotal + tax + tip'}
+        </span>
+      </div>
+      <div>
+        Line items<strong>
+          {verified === lines.length ? verified : verified + '/' + lines.length} verified
+        </strong><span>100/100 invoices · 56/60 receipts</span>
+      </div>
+    {/if}
+  </div>
+  <div class="audit">
+    <aside>
+      <h2>Source document</h2>
+      <div class="segmented">
+        {#each samples as [id, name]}
+          <button disabled={busy} aria-pressed={activeSample === id} onclick={() => pickSample(id)}>
+            {name}
           </button>
         {/each}
       </div>
-      <button type="button" class="btn btn-compact" onclick={exportCsv}>
-        <Download size={16} strokeWidth={1.5} />
-        <span>Export CSV</span>
-      </button>
-    </div>
-  </header>
-
-  <div class="workspace">
-    <div class="card input-card">
-      <div class="panel-head-stack">
-        <h2>Source document</h2>
-        <div class="samples">
-          <button type="button" class={['sample-btn', activeSample === 'invoice' && 'active']} onclick={() => pickSample('invoice')}>Invoice</button>
-          <button type="button" class={['sample-btn', activeSample === 'receipt' && 'active']} onclick={() => pickSample('receipt')}>POS Receipt</button>
-          <button type="button" class={['sample-btn', activeSample === 'contract' && 'active']} onclick={() => pickSample('contract')}>Contract</button>
-        </div>
-      </div>
-      <textarea
-        class="field raw-area mono"
-        rows="12"
-        bind:value={rawText}
-        placeholder="Paste an invoice, receipt, or contract summary"
-        aria-label="Raw document text"
+      <textarea class="mono" aria-label="Source document" bind:value={rawText} disabled={busy}
       ></textarea>
-      <button
-        type="button"
-        class="btn btn-primary full-btn"
-        disabled={busy || !rawText.trim()}
-        onclick={extract}
-      >
-        {busy ? 'Extracting' : 'Extract document'}
+      <button class="btn btn-primary" disabled={busy || !rawText.trim()} onclick={extract}>
+        {busy ? 'Extracting…' : 'Extract document'}
       </button>
-      {#if statusError}
-        <div class="error-line">{statusError}</div>
-      {/if}
-    </div>
-
-    <div class="card output-card">
-      <div class="verified-bar">
-        <div class="verified-status">
-          <Check size={16} strokeWidth={1.5} />
-          <span>Math verified</span>
-        </div>
-        <span class="mono muted-label">Integer cents · exact</span>
-      </div>
-
-      {#if viewMode === 'json'}
-        <pre class="code-out mono">{JSON.stringify(doc, null, 2)}</pre>
-      {:else if viewMode === 'csv'}
-        <pre class="code-out mono">{displayCsv}</pre>
-      {:else if doc.doc_type === 'invoice'}
-        <div class="meta-grid">
-          <div><div class="muted-label">Vendor</div><div class="meta-val">{doc.vendor_name}</div></div>
-          <div><div class="muted-label">Invoice</div><div class="meta-val mono">{doc.invoice_number}</div></div>
-          <div><div class="muted-label">Issued</div><div class="meta-val mono">{doc.invoice_date}</div></div>
-          <div><div class="muted-label">Due</div><div class="meta-val mono">{doc.due_date ?? '—'}</div></div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th class="num">Qty</th>
-                <th class="num">Unit</th>
-                <th class="num">Line total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each doc.line_items as item, i (i)}
-                <tr>
-                  <td>{item.description}</td>
-                  <td class="num mono">{fmtQty(item.quantity_milli)}</td>
-                  <td class="num mono">{fmtMoney(item.unit_price_cents, doc.currency)}</td>
-                  <td class="num mono">{fmtMoney(item.line_total_cents, doc.currency)}</td>
-                </tr>
-              {/each}
-            </tbody>
-            <tfoot>
-              <tr><td colspan="3" class="sum-lbl">Subtotal</td><td class="num mono">{fmtMoney(doc.subtotal_cents, doc.currency)}</td></tr>
-              <tr><td colspan="3" class="sum-lbl">Tax</td><td class="num mono">{fmtMoney(doc.tax_cents, doc.currency)}</td></tr>
-              <tr><td colspan="3" class="sum-lbl">Discount</td><td class="num mono">{fmtMoney(doc.discount_cents, doc.currency)}</td></tr>
-              <tr class="total-row"><td colspan="3" class="sum-lbl">Total due</td><td class="num mono">{fmtMoney(doc.total_cents, doc.currency)}</td></tr>
-            </tfoot>
-          </table>
-        </div>
-      {:else if doc.doc_type === 'receipt'}
-        <div class="meta-grid">
-          <div><div class="muted-label">Merchant</div><div class="meta-val">{doc.merchant_name}</div></div>
-          <div><div class="muted-label">Date</div><div class="meta-val mono">{doc.receipt_date}</div></div>
-          <div><div class="muted-label">Payment</div><div class="meta-val">{doc.payment_method ?? '—'}</div></div>
-          <div><div class="muted-label">Currency</div><div class="meta-val mono">{doc.currency}</div></div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th class="num">Qty</th>
-                <th class="num">Unit</th>
-                <th class="num">Line total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each doc.items as item, i (i)}
-                <tr>
-                  <td>{item.description}</td>
-                  <td class="num mono">{fmtQty(item.quantity_milli)}</td>
-                  <td class="num mono">{fmtMoney(item.unit_price_cents, doc.currency)}</td>
-                  <td class="num mono">{fmtMoney(item.line_total_cents, doc.currency)}</td>
-                </tr>
-              {/each}
-            </tbody>
-            <tfoot>
-              <tr><td colspan="3" class="sum-lbl">Tax</td><td class="num mono">{fmtMoney(doc.tax_cents, doc.currency)}</td></tr>
-              <tr><td colspan="3" class="sum-lbl">Tip</td><td class="num mono">{fmtMoney(doc.tip_cents, doc.currency)}</td></tr>
-              <tr class="total-row"><td colspan="3" class="sum-lbl">Total</td><td class="num mono">{fmtMoney(doc.total_cents, doc.currency)}</td></tr>
-            </tfoot>
-          </table>
-        </div>
+      {#if statusError}<p class="err-line" role="alert">{statusError}</p>{/if}
+    </aside>
+    <article>
+      {#if viewMode !== 'table'}
+        <pre>{viewMode === 'json' ? JSON.stringify(doc, null, 2) : displayCsv}</pre>
+      {:else if doc.doc_type === 'contract_summary'}
+        <h3>{doc.title}</h3>
+        <p>{doc.parties.join(' · ')}</p>
+        <div class="between">Effective date <span>{doc.effective_date}</span></div>
+        <div class="between">Expiration <span>{doc.expiration_date ?? '—'}</span></div>
+        <div class="between">Governing law <span>{doc.governing_law ?? '—'}</span></div>
+        <h2>Key obligations</h2>
+        {#each doc.key_obligations as item}<div class="between">{item}</div>{/each}
       {:else}
-        <div class="meta-grid">
-          <div><div class="muted-label">Title</div><div class="meta-val">{doc.title}</div></div>
-          <div><div class="muted-label">Effective</div><div class="meta-val mono">{doc.effective_date}</div></div>
-          <div><div class="muted-label">Value</div><div class="meta-val mono">{fmtMoney(doc.contract_value_cents, doc.currency)}</div></div>
-          <div><div class="muted-label">Governing law</div><div class="meta-val">{doc.governing_law ?? '—'}</div></div>
-        </div>
-        <div class="contract-list">
-          <div class="muted-label">Parties</div>
-          {#each doc.parties as party (party)}
-            <div class="contract-item">{party}</div>
-          {/each}
-          <div class="muted-label obligations-head">Key obligations</div>
-          {#each doc.key_obligations as ob (ob)}
-            <div class="contract-item">{ob}</div>
-          {/each}
-        </div>
+        {#if doc.doc_type === 'invoice'}
+          <h3>{doc.vendor_name}</h3>
+          <p class="mono">
+            {doc.invoice_number} · {doc.invoice_date}{doc.due_date ? ' · Due ' + doc.due_date : ''}
+          </p>
+        {:else}
+          <h3>{doc.merchant_name}</h3>
+          <p class="mono">{doc.receipt_date} · {doc.payment_method ?? '—'}</p>
+        {/if}
+        <table>
+          <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+          <tbody>
+            {#each lines as item}
+              <tr>
+                <td>{item.description}</td><td>{fmtQty(item.quantity_milli)}</td><td>
+                  {(item.unit_price_cents / 100).toFixed(2)}
+                </td><td>{(item.line_total_cents / 100).toFixed(2)}</td>
+              </tr>
+            {/each}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="3">Subtotal</th><td>
+                {((doc.doc_type === 'invoice' ? doc.subtotal_cents : subtotal) / 100).toFixed(2)}
+              </td>
+            </tr>
+            <tr><th colspan="3">Tax</th><td>{(doc.tax_cents / 100).toFixed(2)}</td></tr>
+            {#if doc.doc_type === 'invoice'}
+              <tr>
+                <th colspan="3">Discount</th><td>{(-doc.discount_cents / 100).toFixed(2)}</td>
+              </tr>
+            {:else}
+              <tr><th colspan="3">Tip</th><td>{(doc.tip_cents / 100).toFixed(2)}</td></tr>
+            {/if}
+            <tr>
+              <th colspan="3">Total ({doc.currency})</th><td>
+                {(doc.total_cents / 100).toFixed(2)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       {/if}
-    </div>
+    </article>
   </div>
-</section>
+</div>
 
 <style>
-  .lens {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-
-  .lens-header {
-    min-height: var(--header-height);
-    padding: var(--space-3) var(--space-6);
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 24px 0;
     border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
+    color: var(--secondary);
   }
-
-  .title-group {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
+  .stats div {
+    padding: 0 28px;
   }
-
-  h1 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 500;
+  .stats div + div {
+    border-left: 1px solid var(--border);
   }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
+  strong {
+    display: block;
+    font-size: 28px;
+    letter-spacing: -0.03em;
+    margin: 4px 0;
   }
-
-  .meta {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .seg {
-    display: inline-flex;
-    padding: 2px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
-    gap: 2px;
-  }
-
-  .seg-btn {
-    height: 28px;
-    padding: 0 var(--space-3);
-    border-radius: 6px;
-    font-size: 12px;
-    color: var(--text-secondary);
-    transition: background-color var(--dur-fast) var(--ease-out);
-  }
-
-  .seg-btn.active {
-    background: var(--bg-raised);
+  strong:not(.ok-line, .err-line) {
     color: var(--text-primary);
   }
-
-  .workspace {
+  .stats span,
+  th,
+  p {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .audit {
+    display: grid;
+    grid-template-columns: clamp(320px, 28vw, 420px) minmax(0, 1fr);
     flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 360px minmax(0, 1fr);
-    gap: var(--space-6);
-    padding: var(--space-6);
-    overflow-y: auto;
-    align-content: start;
   }
-
-  .input-card,
-  .output-card {
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .panel-head-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .samples {
-    display: flex;
-    gap: var(--space-1);
-  }
-
-  .sample-btn {
-    height: 24px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border);
+  aside {
     background: var(--bg-surface);
-    color: var(--text-secondary);
-    font-size: 12px;
-    transition: background-color var(--dur-fast) var(--ease-out);
-  }
-
-  .sample-btn.active {
-    background: var(--bg-raised);
-    color: var(--text-primary);
-    border-color: var(--border-strong);
-  }
-
-  .raw-area {
-    font-size: 12px;
-    line-height: 18px;
-    min-height: 260px;
-    resize: none;
-  }
-
-  .full-btn {
-    width: 100%;
-  }
-
-  .error-line {
-    padding: var(--space-3);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--negative);
-    color: var(--negative);
-    font-size: 12px;
-  }
-
-  .verified-bar {
+    border-right: 1px solid var(--border);
+    padding: 24px;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: var(--space-3);
+    flex-direction: column;
+    gap: 16px;
+  }
+  .segmented button {
+    flex: 1;
+    padding: 0 8px;
+  }
+  textarea {
+    flex: 1;
+    min-height: 300px;
+    background: none;
+    border: 0;
+    resize: none;
+    color: var(--secondary);
+    line-height: 1.85;
+    padding: 0;
+  }
+  article {
+    padding: 32px;
+    overflow: auto;
+  }
+  h3 {
+    font-size: 20px;
+  }
+  p {
+    margin: 8px 0 32px;
+  }
+  article h2 {
+    margin: 32px 0 8px;
+  }
+  .between {
+    padding: 12px 0;
     border-bottom: 1px solid var(--border);
   }
-
-  .verified-status {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--positive);
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .meta-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .meta-val {
-    font-size: 14px;
-    font-weight: 500;
-    margin-top: var(--space-1);
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .table-wrap {
-    overflow-x: auto;
-  }
-
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    text-align: right;
   }
-
+  td,
   th {
+    padding: 16px 0 16px 12px;
+  }
+  thead th:first-child,
+  tbody td:first-child {
     text-align: left;
-    font-weight: 500;
-    color: var(--text-muted);
-    font-size: 12px;
-    padding: var(--space-2) var(--space-3);
+    padding-left: 0;
+  }
+  tbody tr,
+  thead tr {
     border-bottom: 1px solid var(--border);
   }
-
-  td {
-    padding: var(--space-3);
-    border-bottom: 1px solid var(--border);
+  tfoot :is(th, td) {
+    padding-block: 8px;
+  }
+  tfoot tr:first-child > * {
+    padding-top: 24px;
+  }
+  tfoot tr:last-child > * {
+    border-top: 1px solid var(--edge);
+    font-size: 16px;
     color: var(--text-primary);
-  }
-
-  .num {
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .sum-lbl {
-    text-align: right;
-    color: var(--text-secondary);
-  }
-
-  tfoot td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: none;
-  }
-
-  .total-row td {
-    border-top: 1px solid var(--border-strong);
-    padding-top: var(--space-3);
+    padding-top: 16px;
     font-weight: 500;
-    color: var(--text-primary);
   }
-
-  .code-out {
-    margin: 0;
-    padding: var(--space-4);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-page);
-    font-size: 12px;
-    line-height: 18px;
-    overflow-x: auto;
-  }
-
-  .contract-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .contract-item {
-    padding: var(--space-3);
-    border-radius: var(--radius-sm);
-    background: var(--bg-page);
-    border: 1px solid var(--border);
-    font-size: 13px;
-  }
-
-  .obligations-head {
-    margin-top: var(--space-2);
-  }
-
-  @media (max-width: 980px) {
-    .workspace {
-      grid-template-columns: 1fr;
-      padding: var(--space-4);
+  @media (max-width: 1060px) {
+    article,
+    .stats div {
+      padding: 16px;
     }
-
-    .meta-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    strong {
+      font-size: 22px;
+    }
+  }
+  @media (max-width: 940px) {
+    .audit {
+      display: block;
+    }
+  }
+  @media (max-width: 600px) {
+    .stats {
+      grid-template-columns: 1fr;
+      padding: 0;
+    }
+    .stats div {
+      border-bottom: 1px solid var(--border);
     }
   }
 </style>

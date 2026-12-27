@@ -74,6 +74,8 @@ linsang/
 │   ├── linsang-siteforge/      # Typed landing-page IR, compiler & verifier
 │   └── linsang-zeropack/       # ZeroPack (.lnsg) container format & atomic store
 ├── benchmarks/                 # Locked Phase 2, 3, and 5 JSON reports
+├── film/                       # 60 FPS HD launch film "1 Gigabyte." (Canvas 2D + procedural score + CDP renderer)
+├── site/                       # Flagship launch site (index.html) + unmodified 1.7B SiteForge.lnsg proof
 ├── docs/
 │   ├── TECHNICAL_REPORT.md     # Full benchmark tables, methodology & limitations
 │   ├── HF_MODEL_CARD.md        # Pack card, checksums, provenance & licenses
@@ -104,6 +106,7 @@ python3 -m unittest discover -s tools -p 'test_*.py' -v
 ## Documentation & Licenses
 
 - [Technical Report](docs/TECHNICAL_REPORT.md) · [Model & Pack Card](docs/HF_MODEL_CARD.md) · [Security Audit](docs/SECURITY_AUDIT_V1.md) · [`.lnsg` Format Spec](docs/LNSG-SPEC.md) · [Architecture](docs/ARCHITECTURE.md)
+- **Launch Showcase:** [Flagship Site](site/index.html) · [Unmodified `1.7B` `SiteForge.lnsg` Proof](site/siteforge_generated.html) ([trace](site/generation_trace.json)) · [Launch Film Source (`"1 Gigabyte."`, 60 FPS HD)](film/README.md)
 - Twarga AI Labs source code, tooling, `.lnsg` specifications, and Twarga-trained LoRA adapters are dual-licensed under **[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)**.
 - Base model `LiquidAI/LFM3-1.7B` is governed by the **LFM Open License v1.0**; upstream datasets remain under their respective licenses. See [MODEL_LICENSES.md](MODEL_LICENSES.md).
 - **Zero closed-LLM training data (v1.0-clean):** Following the Scalpel #3 audit, all `669` `ai_opus_*` rows were excluded from `poseljacob/tweet-human-vs-ai-v5`, pre-audit checkpoints were quarantined, and `HumanPulse v2-clean` + `HumanVoice LoRA v2-clean` were retrained from scratch on open-weight and human rows only.

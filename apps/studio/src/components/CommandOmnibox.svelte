@@ -1,12 +1,5 @@
 <script lang="ts">
-  import {
-    BookOpen,
-    CornerDownLeft,
-    Feather,
-    FileSpreadsheet,
-    LayoutTemplate,
-    Search,
-  } from 'lucide-svelte';
+  import { BookOpen, Feather, FileSpreadsheet, LayoutTemplate, Search } from 'lucide-svelte';
   import { api } from '../lib/api';
   import { PREVIEW_ROUTE_SAMPLES } from '../lib/fixtures';
   import type { LensId, RouteResponse } from '../lib/types';
@@ -28,18 +21,17 @@
   let routeResult = $state<RouteResponse | null>(PREVIEW_ROUTE_SAMPLES.humanvoice);
   let checking = $state(false);
 
-  const quickLenses: Array<{ id: LensId; label: string; hint: string }> = [
-    { id: 'siteforge', label: 'SiteForge', hint: 'Generate and patch pages' },
-    { id: 'docvault', label: 'DocVault', hint: 'Extract invoices, receipts, contracts' },
-    { id: 'humanvoice', label: 'HumanVoice', hint: 'Draft short posts without slop' },
-    { id: 'knowledge', label: 'Knowledge', hint: 'Search mounted .lnsg-kb packs' },
+  const quickLenses: Array<{ id: LensId; label: string; hint: string; icon: typeof BookOpen }> = [
+    { icon: LayoutTemplate, id: 'siteforge', label: 'SiteForge', hint: 'Generate and patch pages' },
+    {
+      icon: FileSpreadsheet,
+      id: 'docvault',
+      label: 'DocVault',
+      hint: 'Extract invoices, receipts, contracts',
+    },
+    { icon: Feather, id: 'humanvoice', label: 'HumanVoice', hint: 'Draft a short post' },
+    { icon: BookOpen, id: 'knowledge', label: 'Knowledge', hint: 'Search mounted .lnsg-kb packs' },
   ];
-
-  $effect(() => {
-    if (open) {
-      queueMicrotask(() => inputEl?.focus());
-    }
-  });
 
   function mapRouteToLens(label: string): LensId {
     if (label.startsWith('siteforge')) return 'siteforge';
@@ -50,264 +42,189 @@
 
   function guessPreview(text: string): RouteResponse {
     const low = text.toLowerCase();
-    if (low.includes('invoice') || low.includes('receipt') || low.includes('contract')) {
+    if (
+      low.includes('docvault') ||
+      low.includes('invoice') ||
+      low.includes('receipt') ||
+      low.includes('contract')
+    ) {
       return PREVIEW_ROUTE_SAMPLES.docvault;
     }
     if (low.includes('patch') || low.includes('update ') || low.includes('remove ')) {
       return PREVIEW_ROUTE_SAMPLES.siteforge_patch;
     }
-    if (low.includes('landing') || low.includes('page') || low.includes('website')) {
+    if (
+      low.includes('siteforge') ||
+      low.includes('landing') ||
+      low.includes('page') ||
+      low.includes('website')
+    ) {
       return PREVIEW_ROUTE_SAMPLES.siteforge_gen;
     }
-    if (low.includes('tweet') || low.includes('post')) {
+    if (low.includes('humanvoice') || low.includes('tweet') || low.includes('post')) {
       return PREVIEW_ROUTE_SAMPLES.humanvoice;
     }
     return PREVIEW_ROUTE_SAMPLES.general;
   }
 
-  async function classify(): Promise<void> {
+  let dialog: HTMLDialogElement;
+  let submitWhenReady = false;
+  let cursor = $state(-1);
+  $effect(() => {
+    if (open) {
+      dialog.showModal();
+      inputEl?.select();
+      cursor = -1;
+    } else dialog.close();
+  });
+  $effect(() => {
+    if (!open) return;
     const text = query.trim();
-    if (!text) {
-      routeResult = null;
-      return;
+    submitWhenReady = false;
+    let cancelled = false;
+    routeResult = text && !live ? guessPreview(text) : null;
+    checking = !!text && live;
+    if (text && live) {
+      api
+        .route(text)
+        .then((res) => {
+          if (!cancelled) routeResult = res;
+        })
+        .catch(() => {
+          if (!cancelled) routeResult = guessPreview(text);
+        })
+        .finally(() => {
+          if (cancelled) return;
+          checking = false;
+          if (submitWhenReady && open) choose(selected);
+        });
     }
-    if (!live) {
-      routeResult = guessPreview(text);
-      return;
-    }
-    checking = true;
-    try {
-      routeResult = await api.route(text);
-    } catch {
-      routeResult = guessPreview(text);
-    } finally {
-      checking = false;
-    }
-  }
-
-  async function submit(): Promise<void> {
-    if (!query.trim()) return;
-    await classify();
-    if (routeResult) {
-      onSelectLens(mapRouteToLens(routeResult.label));
-    }
+    return () => {
+      cancelled = true;
+    };
+  });
+  let selected = $derived(
+    cursor >= 0
+      ? cursor
+      : routeResult
+        ? quickLenses.findIndex((item) => item.id === mapRouteToLens(routeResult!.label))
+        : -1,
+  );
+  function choose(index: number) {
+    if (index < 0) return;
+    onSelectLens(quickLenses[index].id);
     onClose();
+  }
+  function navigate(e: KeyboardEvent) {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = e.key === 'ArrowDown';
+      cursor = selected < 0 ? (next ? 0 : 3) : (selected + (next ? 1 : 3)) % 4;
+    } else if (e.key === 'Enter') {
+      if (checking && selected < 0) submitWhenReady = true;
+      else choose(selected);
+    }
   }
 </script>
 
-{#if open}
-  <!-- Strictly 0 ms open/close: keyboard-initiated actions never animate. -->
-  <div
-    class="backdrop"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Command and lens router"
-    tabindex="-1"
-    onclick={(e) => e.target === e.currentTarget && onClose()}
-    onkeydown={(e) => e.key === 'Escape' && onClose()}
-  >
-    <div class="omnibox">
-      <div class="input-row">
-        <span class="search-icon"><Search size={16} strokeWidth={1.5} /></span>
-        <input
-          bind:this={inputEl}
-          class="omni-input"
-          type="text"
-          bind:value={query}
-          placeholder="Type a task or jump to a lens"
-          oninput={classify}
-          onkeydown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              submit();
-            } else if (e.key === 'Escape') {
-              onClose();
-            }
-          }}
-        />
-        <kbd class="keycap">Esc</kbd>
+<dialog
+  bind:this={dialog}
+  aria-label="Jump or route"
+  oncancel={onClose}
+  onclick={(e) => e.target === dialog && onClose()}
+>
+  <div>
+    <header class="row">
+      <Search size={18} />
+      <input
+        aria-label="Jump or route"
+        placeholder="Jump or route"
+        bind:this={inputEl}
+        bind:value={query}
+        oninput={() => (cursor = -1)}
+        onkeydown={navigate}
+      />
+    </header>
+    <section>
+      <div class="between meta">
+        route_probe · {checking ? 'Checking' : (routeResult?.label ?? 'Ready')}
+        <span>{routeResult ? (routeResult.confidence * 100).toFixed(2) + '%' : ''}</span>
       </div>
-
-      {#if routeResult}
-        <button type="button" class="route-bar" onclick={submit}>
-          <span class="route-left">
-            <span class="dot"></span>
-            <span class="route-name">Route to <span class="mono">{routeResult.label}</span></span>
-          </span>
-          <span class="route-right">
-            <span class="mono conf">{checking ? '…' : `${(routeResult.confidence * 100).toFixed(1)}%`}</span>
-            <CornerDownLeft size={16} strokeWidth={1.5} />
-          </span>
+      <div class="track">
+        <span style:width={(routeResult?.confidence ?? 0) * 100 + '%'}></span>
+      </div>
+    </section>
+    <nav>
+      {#each quickLenses as lens, i}
+        <button class="row" aria-pressed={selected === i} onclick={() => choose(i)}>
+          <lens.icon size={16} />{lens.label}<span>{lens.hint}</span>
         </button>
-      {/if}
-
-      <div class="jump-list">
-        <div class="jump-label">Lenses</div>
-        {#each quickLenses as item (item.id)}
-          <button
-            type="button"
-            class="jump-row"
-            onclick={() => {
-              onSelectLens(item.id);
-              onClose();
-            }}
-          >
-            <span class="jump-icon">
-              {#if item.id === 'siteforge'}
-                <LayoutTemplate size={16} strokeWidth={1.5} />
-              {:else if item.id === 'docvault'}
-                <FileSpreadsheet size={16} strokeWidth={1.5} />
-              {:else if item.id === 'humanvoice'}
-                <Feather size={16} strokeWidth={1.5} />
-              {:else}
-                <BookOpen size={16} strokeWidth={1.5} />
-              {/if}
-            </span>
-            <span class="jump-title">{item.label}</span>
-            <span class="jump-hint">{item.hint}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
+      {/each}
+    </nav>
+    <footer class="row">
+      <kbd class="keycap">↑↓</kbd> Move <kbd class="keycap">↵</kbd> Open
+      <kbd class="keycap">Esc</kbd> Close
+    </footer>
   </div>
-{/if}
+</dialog>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    background: rgba(14, 14, 13, 0.72);
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 96px var(--space-4) var(--space-4);
+  dialog,
+  dialog * {
+    transition: none;
+    animation: none;
   }
-
-  .omnibox {
-    width: 100%;
-    max-width: 600px;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-float);
-    overflow: hidden;
+  header,
+  footer {
+    padding: 16px 20px;
+    color: var(--secondary);
   }
-
-  .input-row {
-    height: 56px;
-    padding: 0 var(--space-4);
+  header {
     border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
   }
-
-  .search-icon {
-    color: var(--text-muted);
-    display: inline-flex;
-  }
-
-  .omni-input {
-    flex: 1;
-    height: 100%;
+  input {
+    width: 100%;
+    background: none;
     border: none;
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 15px;
+    font-size: 16px;
     outline: none;
   }
-
-  .omni-input::placeholder {
-    color: var(--text-muted);
+  section {
+    padding: 16px 20px 8px;
   }
-
-  .route-bar {
+  .track {
+    margin-top: 8px;
+  }
+  nav {
+    padding: 8px;
+  }
+  button {
     width: 100%;
     height: 44px;
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-raised);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--text-primary);
-    font-size: 13px;
+    gap: 12px;
+    padding: 0 12px;
   }
-
-  .route-left,
-  .route-right {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    background: var(--accent);
-  }
-
-  .route-name {
-    color: var(--text-primary);
-  }
-
-  .conf {
+  button span {
+    margin-left: auto;
+    color: var(--muted);
     font-size: 12px;
-    color: var(--positive);
   }
-
-  .jump-list {
-    padding: var(--space-2);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  button[aria-pressed='true'] {
+    background: var(--raised);
+    box-shadow: var(--hairline);
   }
-
-  .jump-label {
+  footer {
+    border-top: 1px solid var(--border);
     font-size: 12px;
-    color: var(--text-muted);
-    padding: var(--space-1) var(--space-2);
+    padding-block: 12px;
   }
-
-  .jump-row {
-    height: 40px;
-    width: 100%;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    display: grid;
-    grid-template-columns: 20px 120px minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-    text-align: left;
-    color: var(--text-secondary);
+  kbd:not(:first-child) {
+    margin-left: 12px;
   }
-
-  .jump-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-muted);
-  }
-
-  .jump-title {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
-  .jump-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .jump-row:hover {
-      background: var(--bg-raised);
+  @media (max-width: 480px) {
+    button span {
+      display: none;
     }
   }
 </style>

@@ -11,10 +11,11 @@
   } from 'lucide-svelte';
   import LinsangLogo from '../lib/LinsangLogo.svelte';
   import { CARTRIDGE_CATALOG } from '../lib/fixtures';
-  import type { LensId, ThemeMode } from '../lib/types';
+  import type { LensId, ThemeMode, TelemetryResponse } from '../lib/types';
 
   let {
     activeLens,
+    telemetry,
     theme,
     activePacks,
     openMobile = false,
@@ -24,6 +25,7 @@
     onToggleTheme,
   }: {
     activeLens: LensId;
+    telemetry: TelemetryResponse;
     theme: ThemeMode;
     activePacks: string[];
     openMobile?: boolean;
@@ -33,375 +35,223 @@
     onToggleTheme: () => void;
   } = $props();
 
-  const lensItems: Array<{ id: LensId; label: string }> = [
-    { id: 'siteforge', label: 'SiteForge' },
-    { id: 'docvault', label: 'DocVault' },
-    { id: 'humanvoice', label: 'HumanVoice' },
-    { id: 'knowledge', label: 'Knowledge' },
-  ];
-
-  function isMounted(id: string): boolean {
-    return activePacks.length === 0 || activePacks.includes(id);
-  }
+  const lenses = [
+    ['siteforge', 'SiteForge', '35mm', LayoutTemplate],
+    ['docvault', 'DocVault', '50mm', FileSpreadsheet],
+    ['humanvoice', 'HumanVoice', '85mm', Feather],
+    ['knowledge', 'Knowledge', 'KB', BookOpen],
+  ] as const;
+  let packs = $derived([
+    ...CARTRIDGE_CATALOG.filter((pack) => activePacks.includes(pack.id)),
+    ...activePacks
+      .filter((id) => !CARTRIDGE_CATALOG.some((pack) => pack.id === id))
+      .map((id) => ({ id, size: '—' })),
+  ]);
 </script>
 
-<aside class={['rail', openMobile && 'open']} aria-label="Primary navigation">
-  <div class="brand-row">
-    <span class="brand-mark">
-      <LinsangLogo size={22} />
-      <span class="brand-name">Linsang</span>
-    </span>
-    <span class="version mono">v0.1</span>
-  </div>
-
-  <button class="summon-btn" type="button" onclick={onOpenOmnibox}>
-    <span class="summon-left">
-      <Search size={16} strokeWidth={1.5} />
-      <span>Jump or route</span>
-    </span>
-    <span class="keys" aria-hidden="true">
-      <kbd class="keycap">Alt</kbd>
-      <kbd class="keycap">Space</kbd>
-    </span>
-  </button>
-
-  <nav class="nav-group" aria-label="Lenses">
-    <div class="section-label">Lenses</div>
-    <div class="nav-list">
-      {#each lensItems as item (item.id)}
-        <button
-          type="button"
-          class={['nav-row', activeLens === item.id && 'active']}
-          onclick={() => onSelectLens(item.id)}
-          aria-current={activeLens === item.id ? 'page' : undefined}
-        >
-          {#if activeLens === item.id}
-            <span class="bayonet" aria-hidden="true"></span>
-          {/if}
-          <span class="icon-slot">
-            {#if item.id === 'siteforge'}
-              <LayoutTemplate size={16} strokeWidth={1.5} />
-            {:else if item.id === 'docvault'}
-              <FileSpreadsheet size={16} strokeWidth={1.5} />
-            {:else if item.id === 'humanvoice'}
-              <Feather size={16} strokeWidth={1.5} />
-            {:else}
-              <BookOpen size={16} strokeWidth={1.5} />
-            {/if}
-          </span>
-          <span class="nav-label">{item.label}</span>
-        </button>
-      {/each}
-    </div>
-  </nav>
-
-  <div class="nav-group">
-    <div class="section-label">Cartridges</div>
-    <div class="pack-list">
-      {#each CARTRIDGE_CATALOG as pack (pack.id)}
-        <button
-          type="button"
-          class="pack-row"
-          disabled={!pack.lens}
-          onclick={() => pack.lens && onSelectLens(pack.lens)}
-        >
-          <span class="pack-left">
-            <span
-              class={[
-                'dot',
-                pack.lens === activeLens && 'dot-active',
-                pack.lens !== activeLens && isMounted(pack.id) && 'dot-muted',
-              ]}
-            ></span>
-            <span class="pack-name">{pack.id}</span>
-          </span>
-          <span class="pack-meta mono">{pack.size}</span>
-        </button>
-      {/each}
-    </div>
-  </div>
-
-  <div class="rail-footer">
-    <button type="button" class="btn btn-compact footer-btn" onclick={onOpenPacks}>
-      <Plus size={16} strokeWidth={1.5} />
-      <span>Attach .lnsg</span>
-    </button>
-    <button
-      type="button"
-      class="btn btn-compact icon-btn"
-      onclick={onToggleTheme}
-      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-      title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+{#if openMobile}<button
+    class="veil"
+    aria-label="Close navigation"
+    onclick={() => onSelectLens(activeLens)}
+  ></button>{/if}
+<aside class={{ open: openMobile }}>
+  <div class="brand row"><LinsangLogo size={22} /> Linsang <span class="meta">v1.0</span></div>
+  <button class="route row" onclick={onOpenOmnibox}>
+    <Search size={16} /> Jump or route <span class="spacer"></span><kbd class="keycap">Alt</kbd><kbd
+      class="keycap"
     >
-      {#if theme === 'dark'}
-        <Sun size={16} strokeWidth={1.5} />
-      {:else}
-        <Moon size={16} strokeWidth={1.5} />
-      {/if}
+      Space
+    </kbd>
+  </button>
+  <nav>
+    <h2>Lenses</h2>
+    {#each lenses as [id, name, mount, Icon]}
+      <button
+        class="row"
+        aria-current={activeLens === id ? 'page' : undefined}
+        onclick={() => onSelectLens(id)}
+      >
+        <Icon size={16} />{name}<span class="meta">{mount}</span>
+      </button>
+    {/each}
+  </nav>
+  <section>
+    <h2>Mounted cartridges</h2>
+    {#each packs as pack}
+      <div class="pack row mono"><i></i>{pack.id}<span class="meta">{pack.size}</span></div>
+    {:else}<span class="meta">No cartridges mounted</span>{/each}
+  </section>
+  <section class="ram">
+    <h2>Resident RAM</h2>
+    <div class="mono">
+      {Math.round(telemetry.rss_mib).toLocaleString('en-US')} <span>/ 1,536 MiB</span>
+    </div>
+    <div class="track">
+      <span style:width={Math.min(100, (telemetry.rss_mib / 1536) * 100) + '%'}></span>
+    </div>
+    <div class="row meta"><i></i>BLAKE3 sealed</div>
+  </section>
+  <footer class="row">
+    <button class="btn spacer" onclick={onOpenPacks}><Plus size={16} />Attach .lnsg</button>
+    <button class="btn" aria-label="Toggle theme" onclick={onToggleTheme}>
+      {#if theme === 'dark'}<Sun size={16} />{:else}<Moon size={16} />{/if}
     </button>
-  </div>
+  </footer>
 </aside>
 
 <style>
-  .rail {
-    width: var(--sidebar-width);
-    min-width: var(--sidebar-width);
-    height: 100%;
+  aside {
+    flex: 0 0 248px;
+    display: flex;
+    flex-direction: column;
     background: var(--bg-rail);
     border-right: 1px solid var(--border);
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    overflow-y: auto;
+    overflow: auto;
   }
-
-  .brand-row {
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 var(--space-1);
+  .brand {
+    padding: 20px;
+    font-weight: 600;
+    font-size: 18px;
   }
-
-  .brand-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-primary);
+  .brand span {
+    font-weight: 400;
   }
-
-  .brand-name {
-    font-size: 16px;
-    line-height: 1;
-    font-weight: 500;
-  }
-
-  .version {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .summon-btn {
+  .route {
+    margin: 0 12px 20px;
+    padding: 0 8px;
     height: 36px;
-    width: 100%;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    font-size: 13px;
-    transition:
-      background-color var(--dur-fast) var(--ease-out),
-      border-color var(--dur-fast) var(--ease-out),
-      transform var(--dur-fast) var(--ease-out);
-  }
-
-  .summon-btn:active {
-    transform: scale(0.98);
-  }
-
-  .summon-left {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .keys {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    flex-shrink: 0;
-  }
-
-  .nav-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .section-label {
+    flex: none;
     font-size: 12px;
-    line-height: 16px;
-    color: var(--text-muted);
-    padding: 0 var(--space-2);
-    margin-top: var(--space-2);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--secondary);
+    gap: 4px;
+    border-radius: 8px;
   }
-
-  .nav-list,
-  .pack-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  .route :global(svg) {
+    margin-right: 4px;
   }
-
-  .nav-row {
+  nav,
+  section,
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 20px;
+  }
+  nav {
+    padding: 20px 12px;
+  }
+  h2 {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  nav h2 {
+    padding-left: 8px;
+  }
+  nav button {
     position: relative;
     height: 36px;
     width: 100%;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-secondary);
-    font-size: 14px;
-    font-weight: 400;
-    text-align: left;
-    transition:
-      background-color var(--dur-fast) var(--ease-out),
-      color var(--dur-fast) var(--ease-out),
-      transform var(--dur-fast) var(--ease-out);
+    padding: 0 12px;
+    gap: 12px;
+    margin-top: 4px;
+    color: var(--secondary);
+    border-radius: 8px;
   }
-
-  .nav-row:active {
-    transform: scale(0.98);
-  }
-
-  .nav-row.active {
-    background: var(--bg-raised);
+  nav button[aria-current] {
+    background-color: var(--raised);
+    background-image: var(--selection);
+    box-shadow:
+      var(--hairline),
+      inset 0 0 0 1px var(--border);
     color: var(--text-primary);
-    font-weight: 500;
   }
-
-  .bayonet {
+  nav button[aria-current]::before {
+    content: '';
     position: absolute;
     left: 0;
-    top: 8px;
-    bottom: 8px;
     width: 2px;
-    border-radius: 2px;
+    height: 16px;
     background: var(--accent);
   }
-
-  .icon-slot {
-    width: 20px;
-    height: 20px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+  nav span,
+  .pack span {
+    margin-left: auto;
   }
-
-  .nav-label {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .pack {
+    height: 28px;
+    color: var(--secondary);
   }
-
-  .pack-row {
-    height: 32px;
-    width: 100%;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    color: var(--text-secondary);
-    font-size: 13px;
-    transition: background-color var(--dur-fast) var(--ease-out);
-  }
-
-  .pack-row:disabled {
-    cursor: default;
-  }
-
-  .pack-left {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .pack-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .pack-meta {
-    font-size: 12px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-  }
-
-  .dot {
+  i {
     width: 6px;
     height: 6px;
-    border-radius: 9999px;
-    background: var(--border-strong);
-    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--ok);
   }
-
-  .dot-active {
-    background: var(--accent);
-  }
-
-  .dot-muted {
-    background: var(--text-muted);
-  }
-
-  .rail-footer {
+  .ram {
     margin-top: auto;
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    border: none;
   }
-
-  .footer-btn {
-    flex: 1;
-    justify-content: flex-start;
+  .ram .mono {
+    font-size: 14px;
   }
-
-  .icon-btn {
-    width: 32px;
-    padding: 0;
-    flex-shrink: 0;
+  .mono span {
+    color: var(--muted);
   }
-
-  @media (hover: hover) and (pointer: fine) {
-    .summon-btn:hover {
-      background: var(--bg-raised);
-      border-color: var(--border-strong);
+  .track {
+    margin: 12px 0;
+  }
+  footer {
+    padding: 16px;
+  }
+  .veil {
+    display: none;
+  }
+  @media (max-height: 780px) {
+    .brand,
+    nav,
+    section,
+    footer {
+      padding-block: 12px;
     }
-
-    .nav-row:hover:not(.active),
-    .pack-row:hover:not(:disabled) {
-      background: var(--bg-raised);
-      color: var(--text-primary);
+    .route {
+      margin-bottom: 12px;
     }
   }
-
+  @media (max-height: 708px) {
+    .brand,
+    nav,
+    section,
+    footer {
+      padding-block: 8px;
+    }
+    .route {
+      margin-bottom: 8px;
+    }
+    nav button {
+      height: 32px;
+      margin-top: 0;
+    }
+    .track {
+      margin: 8px 0;
+    }
+  }
   @media (max-width: 760px) {
-    .rail {
+    aside {
       display: none;
-      position: fixed;
-      left: 0;
-      top: 0;
-      bottom: var(--telemetry-height);
-      z-index: 40;
-      height: auto;
-      box-shadow: var(--shadow-float);
     }
-
-    .rail.open {
+    aside.open,
+    .veil {
       display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      width: 248px;
     }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .summon-btn,
-    .nav-row,
-    .pack-row {
-      transition-duration: 0ms;
+    .veil {
+      width: 100%;
+      background: #0008;
+      z-index: 2;
     }
   }
 </style>

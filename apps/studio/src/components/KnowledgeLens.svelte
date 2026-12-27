@@ -17,14 +17,16 @@
       ? result.cards.slice(0, 3)
       : result.hits && result.hits.length > 0
         ? result.hits.slice(0, 3)
-        : [
-            {
-              article_id: 'linsang-docs',
-              section_title: 'Evidence packet',
-              text: result.rendered,
-              tokens: result.token_count,
-            },
-          ],
+        : !result.rendered
+          ? []
+          : [
+              {
+                article_id: 'linsang-docs',
+                section_title: 'Evidence packet',
+                text: result.rendered,
+                tokens: result.token_count,
+              },
+            ],
   );
 
   let budgetPct = $derived(
@@ -35,7 +37,21 @@
     if (!query.trim() || busy) return;
     statusError = '';
     if (!live) {
-      result = PREVIEW_KB_RESPONSE;
+      const terms = query.trim().toLowerCase().split(/\s+/);
+      const matches = (PREVIEW_KB_RESPONSE.cards ?? []).filter((card) => {
+        const content = [card.article_id, card.section_title, card.text].join(' ').toLowerCase();
+        return terms.some((term) => content.includes(term));
+      });
+      result =
+        query.trim() === PREVIEW_KB_RESPONSE.query
+          ? PREVIEW_KB_RESPONSE
+          : {
+              ...PREVIEW_KB_RESPONSE,
+              query,
+              cards: matches,
+              rendered: '',
+              token_count: matches.reduce((sum, card) => sum + (card.tokens ?? 0), 0),
+            };
       latencyMs = 4.6;
       return;
     }
@@ -53,317 +69,141 @@
   }
 </script>
 
-<section class="lens">
-  <header class="lens-header">
-    <div class="title-group">
-      <h1>Knowledge</h1>
-      <span class="meta mono">linsang-docs.lnsg-kb</span>
-    </div>
-    <span class="meta mono">{latencyMs.toFixed(1)} ms</span>
+<div class="desk">
+  <header class="toolbar">
+    <h1>Knowledge</h1>
+    <span class="meta">MicroIndex · offline</span>
   </header>
-
-  <div class="workspace">
-    <div class="main-col">
+  <div class="split">
+    <main>
       <form
-        class="search-row"
+        class="row"
         onsubmit={(e) => {
           e.preventDefault();
           runQuery();
         }}
       >
-        <div class="search-box">
-          <span class="search-icon"><Search size={16} strokeWidth={1.5} /></span>
-          <input
-            class="field search-input"
-            type="text"
-            bind:value={query}
-            placeholder="Search offline passages"
-            aria-label="Search offline knowledge pack"
-          />
-        </div>
-        <button type="submit" class="btn btn-primary" disabled={busy || !query.trim()}>
-          {busy ? 'Searching' : 'Search'}
+        <Search size={20} />
+        <input
+          class="spacer"
+          aria-label="Search knowledge"
+          placeholder="Search mounted references"
+          bind:value={query}
+        />
+        <span class="meta">{latencyMs.toFixed(1)} ms</span>
+        <button class="btn btn-primary" disabled={!query.trim() || busy}>
+          {busy ? 'Searching…' : 'Search'}
         </button>
       </form>
-
-      {#if statusError}
-        <div class="error-line">{statusError}</div>
-      {/if}
-
-      <div class="cards">
-        {#each cards as card, i (i)}
-          <article class="card evidence-card">
-            <div class="card-head">
-              <div class="card-title-group">
-                <span class="mono article-id">{card.article_id ?? `passage-${i + 1}`}</span>
-                <h2>{card.section_title ?? card.section ?? 'Excerpt'}</h2>
-              </div>
-              {#if card.score !== undefined}
-                <span class="mono score">{card.score.toFixed(2)}</span>
-              {:else if card.tokens !== undefined}
-                <span class="mono score">{card.tokens} tok</span>
-              {/if}
+      {#if statusError}<p role="alert" class="err-line">{statusError}</p>{/if}
+      {#each cards as card, i}
+        <article>
+          <span class="mono">{String(i + 1).padStart(2, '0')}</span>
+          <div>
+            <div class="between meta">
+              <span>{card.article_id}</span>
+              <span>
+                {card.score != null ? 'Score ' + card.score.toFixed(2) + ' · ' : ''}{card.tokens ??
+                  '—'} tok
+              </span>
             </div>
-            <p class="card-text">{card.text}</p>
-          </article>
-        {/each}
-      </div>
-    </div>
-
-    <div class="side-col">
-      <div class="card budget-card">
-        <div class="budget-head">
-          <span class="muted-label">Evidence token budget</span>
-          <span class="mono budget-val">{result.token_count} / {result.token_budget} tokens</span>
-        </div>
-        <div class="track" aria-hidden="true">
-          <div class="fill" style="width: {budgetPct}%"></div>
-        </div>
-      </div>
-
-      <div class="card details-card">
-        <h2>Pack details</h2>
-        <div class="kv-list">
-          <div class="kv-row">
-            <span class="muted-label">Pack</span>
-            <span class="mono kv-val">linsang-docs.lnsg-kb</span>
+            <h2>{card.section_title ?? card.section}</h2>
+            <p>{card.text}</p>
           </div>
-          <div class="kv-row">
-            <span class="muted-label">Retrieval</span>
-            <span class="kv-val">BM25 passage search</span>
-          </div>
-          <div class="kv-row">
-            <span class="muted-label">Budget cap</span>
-            <span class="mono kv-val">{result.token_budget} tokens</span>
-          </div>
-          <div class="kv-row">
-            <span class="muted-label">Lookup</span>
-            <span class="mono kv-val">{latencyMs.toFixed(1)} ms</span>
-          </div>
-        </div>
-      </div>
-    </div>
+        </article>
+      {:else}
+        <p>No matching citations{live ? '' : ' in the preview index'}</p>
+      {/each}
+    </main>
+    <aside class="aux">
+      <section>
+        <h2>Evidence token budget</h2>
+        <strong>{result.token_count} <span>/ {result.token_budget} tok</span></strong>
+        <div class="track"><span style:width={budgetPct + '%'}></span></div>
+      </section>
+      <section>
+        <h2>Mounted index</h2>
+        <div class="mono">linsang-docs.lnsg-kb</div>
+        <div class="between">Ranking <span>BM25</span></div>
+        <div class="between">Memory <span>&lt; 2 MB RAM</span></div>
+        <div class="between">Runtime <span>Zero ONNX</span></div>
+        <div class="between">Lookup p95 <span>4.64 ms</span></div>
+      </section>
+    </aside>
   </div>
-</section>
+</div>
 
 <style>
-  .lens {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
+  main {
+    padding: 24px clamp(20px, 3vw, 48px);
+    overflow: auto;
   }
-
-  .lens-header {
-    min-height: var(--header-height);
-    padding: var(--space-3) var(--space-6);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+  form {
+    gap: 16px;
+    padding: 12px 0 24px;
+    color: var(--secondary);
   }
-
-  .title-group {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 500;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
+  input {
+    min-width: 0;
+    font-size: 18px;
+    background: none;
+    border: none;
     color: var(--text-primary);
   }
-
-  .meta {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .workspace {
-    flex: 1;
-    min-height: 0;
+  article {
+    border-top: 1px solid var(--border);
+    padding: 28px 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: var(--space-6);
-    padding: var(--space-6);
-    overflow-y: auto;
-    align-content: start;
+    grid-template-columns: 24px 1fr;
+    gap: 16px;
   }
-
-  .main-col,
-  .side-col {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
+  article .mono,
+  strong span {
+    color: var(--muted);
   }
-
-  .details-card {
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+  .meta {
+    flex-wrap: wrap;
   }
-
-  .kv-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  .meta span:first-child {
+    color: color-mix(in srgb, var(--accent) 78%, var(--secondary));
   }
-
-  .kv-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 13px;
+  article h2 {
+    font-size: 18px;
+    margin: 8px 0;
   }
-
-  .kv-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .kv-val {
-    font-size: 12px;
-    color: var(--text-primary);
-    text-align: right;
-  }
-
-  .search-row {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .search-box {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .search-icon {
-    position: absolute;
-    left: var(--space-3);
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-muted);
-    display: inline-flex;
-    pointer-events: none;
-  }
-
-  .search-input {
-    height: 36px;
-    padding: 0 var(--space-3) 0 36px;
-  }
-
-  .budget-card {
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .budget-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .budget-val {
-    font-size: 12px;
-    color: var(--text-secondary);
-  }
-
-  .track {
-    height: 6px;
-    width: 100%;
-    border-radius: 9999px;
-    background: var(--bg-raised);
-    overflow: hidden;
-  }
-
-  .fill {
-    height: 100%;
-    background: var(--accent);
-    border-radius: 9999px;
-  }
-
-  .cards {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .evidence-card {
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-
-  .card-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .article-id {
-    font-size: 12px;
-    color: var(--accent-text);
-  }
-
-  .score {
-    font-size: 12px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-  }
-
-  .card-text {
-    margin: 0;
+  p {
     font-size: 14px;
-    line-height: 22px;
-    color: var(--text-secondary);
-    max-width: 68ch;
+    line-height: 1.7;
+    color: var(--secondary);
+    max-width: 66ch;
+    overflow-wrap: anywhere;
   }
-
-  .error-line {
-    padding: var(--space-3);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--negative);
-    color: var(--negative);
-    font-size: 12px;
+  strong {
+    font-size: 24px;
   }
-
-  @media (max-width: 980px) {
-    .workspace {
-      grid-template-columns: 1fr;
-      padding: var(--space-4);
+  strong span {
+    font: 14px var(--mono);
+  }
+  .track {
+    margin: 16px 0 4px;
+  }
+  section .between {
+    margin-top: 16px;
+    color: var(--muted);
+  }
+  section .between span {
+    color: var(--secondary);
+    font: 12px var(--mono);
+  }
+  @media (max-width: 560px) {
+    form {
+      gap: 8px;
     }
-  }
-
-  @media (max-width: 760px) {
-    .search-row {
-      flex-direction: column;
+    input {
+      font-size: 14px;
+    }
+    article {
+      gap: 4px;
     }
   }
 </style>

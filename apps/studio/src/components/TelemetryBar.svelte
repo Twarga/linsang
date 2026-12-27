@@ -22,7 +22,7 @@
   );
 
   let tokPerSec = $derived(
-    telemetry.last_decode ? `${telemetry.last_decode.tok_per_sec.toFixed(1)} tok/s` : 'Idle',
+    telemetry.last_decode ? `${telemetry.last_decode.tok_per_sec.toFixed(2)} tok/s` : 'Idle',
   );
 
   let tjLabel = $derived(
@@ -32,94 +32,37 @@
   );
 
   let pfLabel = $derived(
-    telemetry.last_decode?.prefix_freeze_hit ? 'PrefixFreeze HIT' : 'PrefixFreeze warm',
+    telemetry.last_decode?.prefix_freeze_hit ? 'PrefixFreeze hit' : 'PrefixFreeze idle',
   );
 </script>
 
-<footer class="telemetry mono" aria-label="Runtime telemetry">
-  <div class="group">
-    <span class="status">
-      <span class={['dot', live && 'live']}></span>
-      <span>{live ? 'Live' : 'Preview mode'}</span>
-    </span>
-    <span class="sep">·</span>
-    <span>LFM3-1.7B Q4_K_M</span>
-    <span class="sep hide-sm">·</span>
-    <span class="hide-sm">RSS {telemetry.rss_mib.toLocaleString('en-US')} MiB</span>
-    <span class="sep hide-sm">·</span>
-    <span class="hide-sm">{tokPerSec}</span>
-    <span class="sep hide-md">·</span>
-    <span class="hide-md">{tjLabel}</span>
-    <span class="sep hide-md">·</span>
-    <span class="hide-md">{pfLabel}</span>
-  </div>
-  <div class="group right hide-sm">
-    <span>{gearLabel}</span>
-    <span class="sep">·</span>
-    <span>Air-gapped · 127.0.0.1</span>
-  </div>
+<footer class="mono">
+  <span class={{ 'ok-line': live }}>{live ? 'linsangd online' : 'Preview mode'}</span>
+  <span>{gearLabel}</span><span>{telemetry.autogear.threads} threads</span>
+  <span>Peak {telemetry.hwm_mib.toLocaleString('en-US')} MiB</span>
+  <span>{pfLabel}</span><span>{tjLabel}</span><strong>{tokPerSec}</strong>
 </footer>
 
 <style>
-  .telemetry {
-    height: var(--telemetry-height);
-    min-height: var(--telemetry-height);
-    padding: 0 var(--space-4);
-    background: var(--bg-rail);
-    border-top: 1px solid var(--border);
+  footer {
+    height: 28px;
+    flex: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--text-muted);
-    overflow: hidden;
+    gap: 16px;
+    padding: 0 20px;
     white-space: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+    background: var(--bg-rail);
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
   }
-
-  .group {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
+  span:nth-child(4) {
+    margin-right: auto;
   }
-
-  .right {
-    flex-shrink: 0;
-  }
-
-  .status {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-secondary);
-  }
-
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    background: var(--text-muted);
-  }
-
-  .dot.live {
-    background: var(--positive);
-  }
-
-  .sep {
-    color: var(--border-strong);
-  }
-
-  @media (max-width: 1080px) {
-    .hide-md {
-      display: none;
-    }
-  }
-
-  @media (max-width: 720px) {
-    .hide-sm {
-      display: none;
-    }
+  strong {
+    color: var(--text-primary);
   }
 </style>

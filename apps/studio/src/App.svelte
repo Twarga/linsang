@@ -103,6 +103,7 @@
       {activeLens}
       {theme}
       {activePacks}
+      {telemetry}
       openMobile={mobileMenuOpen}
       onSelectLens={selectLens}
       onOpenOmnibox={() => {
@@ -200,7 +201,7 @@
   .mobile-bar {
     display: none;
     height: 48px;
-    padding: 0 var(--space-3);
+    padding: 0 12px;
     border-bottom: 1px solid var(--border);
     background: var(--bg-rail);
     align-items: center;

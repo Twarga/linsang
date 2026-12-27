@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>1 Gigabyte. — Linsang v1.0</title>
+<style>
+  body { margin: 0; background: #0B0B0A; overflow: hidden }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain }
+</style>
+<canvas width="1920" height="1080"></canvas>
+<script src="scenes.js"></script>
+<script>
+  window.__ready = false;
+  async function prepare() {
+    const images = {};
+    const files = [
+      'hero_camera_body.webp', 'humanist_laptop.webp', 'optics_prism.webp',
+      'studio_siteforge.webp', 'studio_docvault.webp', 'studio_humanvoice.webp'
+    ];
+    const cues = fetch('cues.json').then(response => response.json());
+    await Promise.all(files.map(async file => {
+      const image = new Image();
+      image.src = 'assets/' + file;
+      await image.decode();
+      images[file.split('.')[0]] = image;
+    }));
+    await document.fonts.ready;
+    window.setFrame = createFilm(document.querySelector('canvas'), images, await cues);
+    window.setFrame(0, '16x9');
+    window.__ready = true;
+  }
+  prepare().catch(console.error);
+</script>
+</html>

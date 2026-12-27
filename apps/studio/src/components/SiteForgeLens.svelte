@@ -13,8 +13,37 @@
   let statusError = $state('');
   let site = $state<SiteForgeResponse>(PREVIEW_SITEFORGE);
   let history = $state<RevisionEntry[]>([
-    { revision: 0, label: 'Initial page', score: PREVIEW_SITEFORGE.score },
+    {
+      revision: PREVIEW_SITEFORGE.document.revision,
+      label: 'Initial page',
+      score: PREVIEW_SITEFORGE.score,
+    },
   ]);
+
+  let selected = $state('blk_hero_01');
+  let focusedBlock = $state('');
+  // Scope the visual index to the sandbox. Never change exported markup.
+  let preview = $derived(
+    focusedBlock && /^[a-zA-Z0-9_-]+$/.test(focusedBlock)
+      ? site.html.replace(
+          '</head>',
+          `<style>#${focusedBlock}{outline:1px solid currentColor;outline-offset:-1px}</style></head>`,
+        )
+      : site.html,
+  );
+
+  let snapshots: SiteForgeResponse[] = [];
+  function previewRevision(headline: string, label: string) {
+    const revision = site.document.revision + 1;
+    snapshots.unshift(site);
+    const safe = headline.replace(/[&<>"]/g, '').slice(0, 96);
+    site = {
+      ...site,
+      document: { ...site.document, revision },
+      html: site.html.replace(/<h1>.*?<\/h1>/s, () => '<h1>' + safe + '</h1>'),
+    };
+    history = [{ revision, label, score: site.score }, ...history];
+  }
 
   function downloadHtml(): void {
     const blob = new Blob([site.html], { type: 'text/html;charset=utf-8' });
@@ -30,18 +59,21 @@
     if (!prompt.trim() || busy) return;
     statusError = '';
     if (!live) {
-      const nextRev = site.document.revision + 1;
-      site = {
-        ...site,
-        document: { ...site.document, revision: nextRev },
-      };
-      history = [{ revision: nextRev, label: 'Generated preview', score: 1.0 }, ...history];
+      const index = SITEFORGE_PRESETS.findIndex((p) => p.prompt === prompt);
+      previewRevision(
+        ['One model. Three lenses.', 'Switch lenses offline.', '18.35 tok/s on CPU.'][index] ??
+          prompt,
+        'Generated preview',
+      );
       return;
     }
     busy = true;
     try {
       const res = await api.siteGenerate(prompt.trim());
       site = res;
+      focusedBlock = '';
+      selected = site.document.blocks[0]?.id ?? '';
+      snapshots = [];
       history = [{ revision: res.document.revision, label: 'Generated page', score: res.score }];
     } catch (err) {
       statusError = err instanceof Error ? err.message : 'Generation failed';
@@ -55,17 +87,7 @@
     if (!text || busy) return;
     statusError = '';
     if (!live) {
-      const nextRev = site.document.revision + 1;
-      const escaped = text.replace(/[&<>"]/g, '');
-      site = {
-        ...site,
-        document: { ...site.document, revision: nextRev },
-        html: site.html.replace(
-          'Inspect CAD drawings without a cloud account',
-          escaped.slice(0, 64),
-        ),
-      };
-      history = [{ revision: nextRev, label: text.slice(0, 36), score: 1.0 }, ...history];
+      previewRevision(text, text.slice(0, 36));
       patchInstruction = '';
       return;
     }
@@ -73,7 +95,10 @@
     try {
       const res = await api.sitePatch(text);
       site = res;
-      history = [{ revision: res.document.revision, label: text.slice(0, 36), score: res.score }, ...history];
+      history = [
+        { revision: res.document.revision, label: text.slice(0, 36), score: res.score },
+        ...history,
+      ];
       patchInstruction = '';
     } catch (err) {
       statusError = err instanceof Error ? err.message : 'Patch failed';
@@ -86,18 +111,18 @@
     if (busy || history.length <= 1) return;
     statusError = '';
     if (!live) {
-      history = history.slice(1);
-      site = {
-        ...PREVIEW_SITEFORGE,
-        document: { ...PREVIEW_SITEFORGE.document, revision: history[0].revision },
-      };
+      const previous = snapshots.shift();
+      if (previous) {
+        site = previous;
+        history = history.slice(1);
+      }
       return;
     }
     busy = true;
     try {
       const res = await api.siteUndo();
       site = res;
-      history = [{ revision: res.document.revision, label: 'Reverted revision', score: res.score }, ...history];
+      history = history.slice(1);
     } catch (err) {
       statusError = err instanceof Error ? err.message : 'Undo failed';
     } finally {
@@ -106,51 +131,30 @@
   }
 </script>
 
-<section class="lens">
-  <header class="lens-header">
-    <div class="title-group">
-      <h1>SiteForge</h1>
-      <span class="meta mono">rev {site.document.revision}</span>
-      <span class="meta mono score">verifier {site.score.toFixed(2)}</span>
-    </div>
-    <div class="header-actions">
-      <div class="seg" role="group" aria-label="Preview viewport">
-        <button
-          type="button"
-          class={['seg-btn', viewport === 'desktop' && 'active']}
-          onclick={() => (viewport = 'desktop')}
-          aria-label="Desktop preview"
-        >
-          <Monitor size={16} strokeWidth={1.5} />
-          <span>Desktop</span>
-        </button>
-        <button
-          type="button"
-          class={['seg-btn', viewport === 'mobile' && 'active']}
-          onclick={() => (viewport = 'mobile')}
-          aria-label="Mobile preview"
-        >
-          <Smartphone size={16} strokeWidth={1.5} />
-          <span>Mobile</span>
-        </button>
-      </div>
-      <button type="button" class="btn btn-compact" onclick={downloadHtml}>
-        <Download size={16} strokeWidth={1.5} />
-        <span>Export HTML</span>
+<div class="desk">
+  <header class="toolbar">
+    <h1>SiteForge</h1>
+    <span class="meta">35mm · rev {site.document.revision} · verifier {site.score.toFixed(2)}</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed={viewport === 'desktop'} onclick={() => (viewport = 'desktop')}>
+        <Monitor size={14} />Desktop
+      </button>
+      <button aria-pressed={viewport === 'mobile'} onclick={() => (viewport = 'mobile')}>
+        <Smartphone size={14} />Mobile
       </button>
     </div>
+    <button class="btn" onclick={downloadHtml}><Download size={14} />Export HTML</button>
   </header>
-
-  <div class="workspace">
-    <div class="controls">
-      <div class="card panel">
-        <div class="panel-head-stack">
+  <div class="work">
+    <aside>
+      <section>
+        <div class="between">
           <h2>Brief</h2>
-          <div class="presets">
-            {#each SITEFORGE_PRESETS as preset (preset.label)}
+          <div class="segmented">
+            {#each SITEFORGE_PRESETS as preset}
               <button
-                type="button"
-                class="preset-btn"
+                aria-pressed={prompt === preset.prompt}
                 onclick={() => (prompt = preset.prompt)}
               >
                 {preset.label}
@@ -158,361 +162,176 @@
             {/each}
           </div>
         </div>
-        <textarea
-          class="field prompt-area"
-          rows="5"
-          bind:value={prompt}
-          placeholder="Describe the page, audience, and sections"
-          aria-label="SiteForge prompt"
-        ></textarea>
-        <button
-          type="button"
-          class="btn btn-primary full-btn"
-          disabled={busy || !prompt.trim()}
-          onclick={generatePage}
-        >
-          {busy ? 'Generating' : 'Generate page'}
+        <textarea class="field" rows="3" aria-label="Page brief" bind:value={prompt}></textarea>
+        <button class="btn btn-primary" disabled={busy || !prompt.trim()} onclick={generatePage}>
+          Generate page
         </button>
-      </div>
-
-      <div class="card panel">
-        <div class="panel-head">
-          <h2>DeltaLock patch</h2>
-          <span class="muted-label mono">atomic</span>
+      </section>
+      <section class="tree">
+        <div class="between">
+          <h2>Document blocks</h2>
+          <span class="meta">{site.document.blocks.length}</span>
         </div>
-        <input
-          class="field"
-          type="text"
-          bind:value={patchInstruction}
-          placeholder="Shorten headline or swap accent"
-          aria-label="DeltaLock patch instruction"
-          onkeydown={(e) => e.key === 'Enter' && applyPatch()}
-        />
-        <div class="patch-actions">
-          <button
-            type="button"
-            class="btn patch-apply"
-            disabled={busy || !patchInstruction.trim()}
-            onclick={applyPatch}
-          >
-            Apply patch
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost"
-            disabled={busy || history.length <= 1}
-            onclick={undoPatch}
-          >
-            <Undo2 size={16} strokeWidth={1.5} />
-            <span>Undo</span>
-          </button>
-        </div>
-
-        <div class="history">
-          <div class="muted-label">Revisions</div>
-          {#each history.slice(0, 4) as entry (entry.revision + entry.label)}
-            <div class="hist-row">
-              <span class="mono hist-rev">rev {entry.revision}</span>
-              <span class="hist-label">{entry.label}</span>
-              <span class="mono hist-score">{entry.score.toFixed(2)}</span>
-            </div>
+        <div class="nodes">
+          {#each site.document.blocks as node}
+            <button
+              class="between mono"
+              aria-pressed={selected === node.id}
+              onclick={() => {
+                selected = node.id;
+                focusedBlock = node.id;
+              }}
+            >
+              <span>{node.id}</span><span>{String(node.block.kind ?? 'block')}</span>
+            </button>
           {/each}
         </div>
-      </div>
-
-      {#if statusError}
-        <div class="error-line">{statusError}</div>
-      {/if}
-    </div>
-
+      </section>
+      <section>
+        <h2>DeltaLock patch</h2>
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            applyPatch();
+          }}
+        >
+          <input
+            class="field"
+            aria-label="Patch instruction"
+            placeholder={live ? 'Describe the change' : 'Preview headline replacement'}
+            bind:value={patchInstruction}
+          />
+          <div class="row">
+            <button class="btn spacer" disabled={busy || !patchInstruction.trim()}>
+              Apply patch
+            </button>
+            <button
+              type="button"
+              class="btn"
+              disabled={busy || history.length < 2}
+              onclick={undoPatch}
+            >
+              <Undo2 size={14} />Undo
+            </button>
+          </div>
+        </form>
+        {#if statusError}<p role="alert" class="err-line">{statusError}</p>{/if}
+        {#each history.slice(0, 4) as entry}
+          <div class="between meta">
+            <span>{entry.label}</span>rev {entry.revision} · {entry.score.toFixed(2)}
+          </div>
+        {/each}
+      </section>
+    </aside>
     <div class="stage">
-      <div class={['frame-shell', viewport === 'mobile' && 'mobile']}>
-        <div class="frame-bar">
-          <span class="frame-title">{site.document.page_title}</span>
-          <span class="mono frame-meta">{site.document.blocks.length} blocks</span>
-        </div>
-        <iframe
-          class="preview-frame"
-          title="Compiled SiteForge preview"
-          sandbox=""
-          srcdoc={site.html}
-        ></iframe>
+      <div class={['window', { mobile: viewport === 'mobile' }]}>
+        <iframe title="SiteForge preview" sandbox="" srcdoc={preview}></iframe>
       </div>
     </div>
   </div>
-</section>
+</div>
 
 <style>
-  .lens {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-
-  .lens-header {
-    min-height: var(--header-height);
-    padding: var(--space-3) var(--space-6);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-  }
-
-  .title-group {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 500;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 500;
-  }
-
-  .meta {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .score {
-    color: var(--positive);
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .seg {
-    display: inline-flex;
-    padding: 2px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
-    gap: 2px;
-  }
-
-  .seg-btn {
-    height: 28px;
-    padding: 0 var(--space-2);
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: 12px;
-    color: var(--text-secondary);
-    transition: background-color var(--dur-fast) var(--ease-out);
-  }
-
-  .seg-btn.active {
-    background: var(--bg-raised);
-    color: var(--text-primary);
-  }
-
-  .workspace {
-    flex: 1;
-    min-height: 0;
+  .work {
     display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
-    gap: var(--space-6);
-    padding: var(--space-6);
-    overflow-y: auto;
-  }
-
-  .controls {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .panel {
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-  }
-
-  .panel-head-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
-
-  .preset-btn {
-    height: 24px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border);
-    background: var(--bg-raised);
-    color: var(--text-secondary);
-    font-size: 12px;
-    transition:
-      background-color var(--dur-fast) var(--ease-out),
-      color var(--dur-fast) var(--ease-out);
-  }
-
-  .prompt-area {
-    resize: none;
-    min-height: 112px;
-  }
-
-  .full-btn {
-    width: 100%;
-  }
-
-  .patch-actions {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .patch-apply {
+    grid-template-columns: 320px minmax(0, 1fr);
+    min-height: 0;
     flex: 1;
   }
-
-  .history {
+  aside {
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    padding-top: var(--space-3);
+  }
+  section,
+  form {
+    display: grid;
+    gap: 12px;
+  }
+  section {
+    padding: 16px 20px;
+    flex: none;
+  }
+  section + section {
     border-top: 1px solid var(--border);
   }
-
-  .hist-row {
-    height: 28px;
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr) 36px;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: 12px;
+  .segmented button {
+    padding: 0 8px;
   }
-
-  .hist-rev {
-    color: var(--accent-text);
-  }
-
-  .hist-label {
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hist-score {
-    color: var(--text-muted);
-    text-align: right;
-  }
-
-  .error-line {
-    padding: var(--space-3);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--negative);
-    color: var(--negative);
-    font-size: 12px;
-  }
-
-  .stage {
-    min-width: 0;
-    min-height: 520px;
-    display: flex;
-    justify-content: center;
-    align-items: stretch;
-  }
-
-  .frame-shell {
-    width: 100%;
+  .tree {
     display: flex;
     flex-direction: column;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
-    overflow: hidden;
+    flex: 1 0 160px;
+    min-height: 160px;
   }
-
-  .frame-shell.mobile {
-    width: 390px;
-    max-width: 100%;
+  .nodes {
+    overflow: auto;
+    margin: 0 -8px;
   }
-
-  .frame-bar {
-    height: 36px;
-    padding: 0 var(--space-3);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .frame-title {
-    font-size: 12px;
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .frame-meta {
-    font-size: 12px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-  }
-
-  .preview-frame {
-    flex: 1;
+  .nodes button {
+    height: 24px;
     width: 100%;
-    min-height: 480px;
+    padding: 0 8px;
+    font-size: 11px;
+    color: var(--secondary);
+  }
+  .nodes span:last-child {
+    color: var(--muted);
+  }
+  .nodes [aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--text-primary);
+    box-shadow: inset 2px 0 var(--accent);
+  }
+  .meta span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 148px;
+  }
+  .stage {
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+    background: var(--stage);
+  }
+  .window {
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px #0003;
+    position: relative;
+  }
+  .window::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 1px solid #ffffff17;
+    box-shadow: var(--hairline);
+    border-radius: inherit;
+  }
+  .mobile {
+    max-width: 390px;
+  }
+  iframe {
     border: none;
-    background: #141415;
+    width: 100%;
+    height: 100%;
+    display: block;
   }
-
-  @media (hover: hover) and (pointer: fine) {
-    .preset-btn:hover {
-      background: var(--bg-active);
-      color: var(--text-primary);
+  @media (max-width: 900px) {
+    .work {
+      display: block;
     }
-
-    .seg-btn:hover:not(.active) {
-      color: var(--text-primary);
+    .tree {
+      flex-basis: 340px;
     }
-  }
-
-  @media (max-width: 980px) {
-    .workspace {
-      grid-template-columns: 1fr;
-      padding: var(--space-4);
-    }
-
     .stage {
-      min-height: 420px;
+      height: 80vh;
+      padding: 12px;
     }
   }
 </style>

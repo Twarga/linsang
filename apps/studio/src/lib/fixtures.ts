@@ -8,16 +8,16 @@ import type {
 } from './types';
 
 export const CARTRIDGE_CATALOG: CartridgeMeta[] = [
-  { id: 'siteforge', kind: 'skill', size: '31 MB', lens: 'siteforge' },
-  { id: 'docvault', kind: 'skill', size: '31 MB', lens: 'docvault' },
-  { id: 'humanvoice', kind: 'tone', size: '31 MB', lens: 'humanvoice' },
-  { id: 'route-probe', kind: 'judge', size: '21 KB' },
+  { id: 'siteforge', kind: 'skill', size: '30.7 MiB', lens: 'siteforge' },
+  { id: 'docvault', kind: 'skill', size: '30.7 MiB', lens: 'docvault' },
+  { id: 'humanvoice', kind: 'tone', size: '30.7 MiB', lens: 'humanvoice' },
+  { id: 'route-probe', kind: 'judge', size: '20.6 KB' },
   { id: 'linsang-docs', kind: 'kb', size: '91 KB', lens: 'knowledge' },
 ];
 
 export const PREVIEW_TELEMETRY: TelemetryResponse = {
-  rss_mib: 1433,
-  hwm_mib: 1433,
+  rss_mib: 1252,
+  hwm_mib: 1313,
   autogear: {
     logical_cores: 8,
     threads: 4,
@@ -37,10 +37,10 @@ export const PREVIEW_TELEMETRY: TelemetryResponse = {
     generated_tokens: 225,
     forced_tokens: 70,
     decode_calls: 183,
-    tokenjump_pct: 31.1,
+    tokenjump_pct: 19.7,
     ttft_ms: 3934,
     total_ms: 20758,
-    tok_per_sec: 13.9,
+    tok_per_sec: 18.35,
     prefix_freeze_hit: true,
   },
   switch_ms: 1956,
@@ -48,204 +48,147 @@ export const PREVIEW_TELEMETRY: TelemetryResponse = {
 
 export const SITEFORGE_PRESETS = [
   {
-    label: 'Offline CAD',
+    label: 'Launch',
     prompt:
-      'Build a quiet landing page for an offline CAD viewer aimed at architects. Dark graphite ramp, split hero, workflow steps, and minimal footer.',
+      'Introduce Linsang v1.0 with a split hero, CPU benchmarks and a guide to interchangeable lenses.',
   },
   {
-    label: 'Bakery guide',
-    prompt:
-      'Build a warm editorial landing page for a sourdough bakery guide aimed at home bakers with pricing tiers and FAQ.',
+    label: 'Lenses',
+    prompt: 'Show how Linsang switches between three specialist lenses on one local model.',
   },
   {
-    label: 'Weather log',
-    prompt:
-      'Build a clean product page for a local mountain weather station logger with metric strip and architecture overview.',
+    label: 'Speed',
+    prompt: 'Lead with CPU performance and explain how PrefixFreeze reduces prefill time.',
   },
 ];
 
+const sections = [
+  [
+    'body',
+    'feature_asymmetric',
+    'One base model',
+    'LiquidAI/LFM3-1.7B Q4_K_M stays resident while you switch .lnsg cartridges.',
+  ],
+  [
+    'site',
+    'benchmark_table',
+    'SiteForge 50',
+    '94.0% overall. 29/30 pages generated and 18/20 patches applied at 14.18 tok/s generation speed.',
+  ],
+  [
+    'patch',
+    'comparison_split',
+    'DeltaLock patches',
+    '90.0% on the patch set, compared with 40.0% for Gemma-4-12B and 30.0% for Qwen3-14B.',
+  ],
+  [
+    'docs',
+    'benchmark_table',
+    'DocVault 200',
+    '98.0% overall. 40/40 contracts, 100/100 invoices and 56/60 receipts. Gemma-4-12B passed 14/60 receipts.',
+  ],
+  [
+    'voice',
+    'benchmark_table',
+    'HumanVoice 71',
+    '93.0% clean pass. The v2-clean lens won 96.2% of strict53 automated comparisons against the base model.',
+  ],
+  [
+    'kb',
+    'feature_asymmetric',
+    'MicroIndex',
+    '4.64 ms p95 lookup with less than 2 MB of RAM. The sample evidence uses 225 of 450 tokens.',
+  ],
+  [
+    'speed',
+    'comparison_split',
+    'PrefixFreeze',
+    'SiteForge prefill fell from 6.29 s to 1.96 s, a 3.21x speedup. TokenJump skipped 5.3–31.1% of tokens.',
+  ],
+  [
+    'bench',
+    'feature_grid',
+    'Test conditions',
+    'tlab · Intel i7-10610U · 0 GPU layers · 1,252 MiB idle RSS · 1,313 MiB peak HWM.',
+  ],
+];
+
+const ticks = Array.from(
+  { length: 120 },
+  (_, i) =>
+    `<path transform="rotate(${i * 3})" d="M0 -137v${i % 5 ? 6 : 13}" stroke="${i ? '#99958b' : '#D9643A'}" stroke-width="${i ? 1 : 3}"/>`,
+).join('');
+const blades = Array.from(
+  { length: 9 },
+  (_, i) =>
+    `<path transform="rotate(${i * 40})" d="M-89 0 Q-54 -64 15 -41 L41 -16 Q-29 -50 -89 0" fill="#35332e" stroke="#99958b" stroke-width=".8"/>`,
+).join('');
+
 export const PREVIEW_SITEFORGE_HTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>DraftingBench — Offline CAD Viewer</title>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linsang v1.0 · Twarga AI Labs</title>
 <style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: #141415;
-    color: #EDEDED;
-    font-family: "IBM Plex Sans", Inter, system-ui, sans-serif;
-    line-height: 1.5;
-  }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 0 28px; }
-  nav {
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid rgba(237,237,237,0.08);
-    font-size: 13px;
-  }
-  .brand { font-weight: 500; font-size: 15px; letter-spacing: -0.01em; }
-  .links { display: flex; gap: 20px; color: #A1A1A6; }
-  .nav-cta {
-    padding: 7px 14px;
-    border-radius: 8px;
-    background: #232325;
-    border: 1px solid rgba(237,237,237,0.12);
-    color: #EDEDED;
-    text-decoration: none;
-  }
-  .hero {
-    display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 36px;
-    align-items: center;
-    padding: 56px 0 48px;
-  }
-  .eyebrow { font-size: 12px; color: #85858B; margin-bottom: 12px; font-family: ui-monospace, monospace; }
-  h1 {
-    margin: 0 0 16px;
-    font-size: 40px;
-    line-height: 1.08;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-  }
-  p.lead { margin: 0 0 24px; color: #A1A1A6; font-size: 16px; max-width: 420px; }
-  .actions { display: flex; gap: 12px; }
-  .btn-p {
-    padding: 10px 18px;
-    border-radius: 8px;
-    background: #D9643A;
-    color: #111110;
-    font-weight: 500;
-    font-size: 14px;
-    text-decoration: none;
-  }
-  .btn-s {
-    padding: 10px 18px;
-    border-radius: 8px;
-    border: 1px solid rgba(237,237,237,0.14);
-    color: #EDEDED;
-    font-size: 14px;
-    text-decoration: none;
-  }
-  .terminal {
-    background: #19191B;
-    border: 1px solid rgba(237,237,237,0.08);
-    border-radius: 12px;
-    padding: 20px;
-    font-family: ui-monospace, monospace;
-    font-size: 12px;
-    color: #A1A1A6;
-  }
-  .term-head { color: #EDEDED; font-weight: 500; margin-bottom: 12px; }
-  .term-line { padding: 3px 0; }
-  .ok { color: #4CC38A; }
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid rgba(237,237,237,0.08);
-  }
-  .m-val { font-size: 18px; font-weight: 500; color: #EDEDED; font-variant-numeric: tabular-nums; }
-  .m-lbl { font-size: 11px; color: #85858B; margin-top: 2px; }
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    padding: 28px 0 44px;
-    border-top: 1px solid rgba(237,237,237,0.08);
-  }
-  .step {
-    background: #19191B;
-    border: 1px solid rgba(237,237,237,0.08);
-    border-radius: 12px;
-    padding: 20px;
-  }
-  .step-num { font-family: ui-monospace, monospace; font-size: 12px; color: #E87D55; margin-bottom: 8px; }
-  .step h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
-  .step p { margin: 0; font-size: 13px; color: #A1A1A6; }
-  footer {
-    border-top: 1px solid rgba(237,237,237,0.08);
-    padding: 20px 0 32px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: #85858B;
-  }
-  @media (max-width: 640px) {
-    .hero { grid-template-columns: 1fr; padding: 32px 0; }
-    .steps { grid-template-columns: 1fr; }
-    h1 { font-size: 30px; }
-    .links { display: none; }
-  }
-</style>
-</head>
-<body>
-  <div class="wrap">
-    <nav>
-      <div class="brand">DraftingBench</div>
-      <div class="links"><span>Overview</span><span>Workflow</span><span>License</span></div>
-      <a class="nav-cta" href="#steps">Download</a>
-    </nav>
-    <section class="hero">
-      <div>
-        <div class="eyebrow">DraftingBench · Built for architects</div>
-        <h1>Inspect CAD drawings without a cloud account</h1>
-        <p class="lead">Open DWG and DXF sheets directly from disk on a standard laptop. Zero background sync, zero subscription gates.</p>
-        <div class="actions">
-          <a class="btn-p" href="#steps">Open sample sheet</a>
-          <a class="btn-s" href="#steps">Read docs</a>
-        </div>
-      </div>
-      <div class="terminal">
-        <div class="term-head">DraftingBench status</div>
-        <div class="term-line">$ draftingbench verify --strict</div>
-        <div class="term-line ok">ok: 14 layers indexed cleanly</div>
-        <div class="term-line">mode: air-gapped local read</div>
-        <div class="metrics">
-          <div><div class="m-val">38 ms</div><div class="m-lbl">Cold launch</div></div>
-          <div><div class="m-val">62 MB</div><div class="m-lbl">Resident RAM</div></div>
-          <div><div class="m-val">100%</div><div class="m-lbl">Offline</div></div>
-        </div>
-      </div>
-    </section>
-    <section class="steps" id="steps">
-      <div class="step"><div class="step-num">01</div><h3>Open from disk</h3><p>Memory-mapped vector parsing opens large floorplans smoothly on integrated graphics.</p></div>
-      <div class="step"><div class="step-num">02</div><h3>Measure accurately</h3><p>Snap directly to structural grid intersections with millimeter precision.</p></div>
-      <div class="step"><div class="step-num">03</div><h3>Export clean sheets</h3><p>Render archival PDF callouts with embedded scale bars and revision tags.</p></div>
-    </section>
-    <footer><span>DraftingBench · Local-first CAD</span><span>MIT OR Apache-2.0</span></footer>
-  </div>
-</body>
-</html>`;
+*{box-sizing:border-box}
+html{background:#141412;color:#f4f1e9;font:14px/1.55 "IBM Plex Sans","Inter",system-ui,sans-serif;font-variant-numeric:tabular-nums;scrollbar-width:thin;scrollbar-color:#393833 transparent}
+body{margin:auto;max-width:1120px;padding:0 6vw}
+nav,footer,section,.stats{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #ffffff20;padding:20px 0}
+a{color:inherit;text-decoration:none}
+nav,footer,small{font-size:12px;color:#bdb9af}
+strong,h1,h2{font-weight:500;margin:0}
+strong{margin-right:auto;color:#f4f1e9;font-size:16px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;padding:clamp(32px,6vw,68px) 0;gap:12px}
+h1{font-size:clamp(32px,6vw,76px);line-height:1.04;letter-spacing:-.055em;text-wrap:balance;margin-top:16px}
+p{color:#bdb9af;max-width:46ch;margin:16px 0 24px;font-size:clamp(13px,1.9vw,18px)}
+small{font-family:"JetBrains Mono","IBM Plex Mono",ui-monospace,monospace}
+.cta{display:inline-block;padding:8px 16px;background:#D9643A;color:#100e0b;border-radius:6px;font-weight:600;font-size:13px}
+.stats{border-top:1px solid #ffffff20;padding:24px 0}
+.stats div{flex:1}
+.stats strong{display:block;font-size:clamp(20px,3.8vw,36px);letter-spacing:-.04em}
+section{padding:32px 0;align-items:start}
+section p{margin:0;width:58%;font-size:14px}
+h2{font-size:20px}
+@media(max-width:520px){.hero{grid-template-columns:1fr}svg{width:74%;margin:auto}nav a:first-of-type{display:none}.stats{gap:8px}.stats strong{font-size:16px}small{font-size:11px}section{display:block}section p{width:auto;margin-top:12px}}
+</style></head><body>
+<nav id="blk_nav_01"><strong>Linsang</strong><a href="#blk_body_01">Lenses</a><a href="#blk_bench_01">Benchmarks ↘</a></nav>
+<div class="hero" id="blk_hero_01"><div>
+<small>Twarga AI Labs / v1.0</small>
+<h1>One model.<br>Three lenses.</h1>
+<p>Build a page, check an invoice or draft a post. All on your laptop, entirely offline.</p>
+<a class="cta" href="#blk_body_01">Explore lenses ↘</a></div>
+<svg viewBox="-160 -160 320 320" width="100%" role="img" aria-label="Linsang optical mount with nine aperture blades">
+<circle r="149" fill="#0b0b0a" stroke="#55534e"/>
+<circle r="144" fill="#201f1c" stroke="#373531"/>${ticks}
+<circle r="117" fill="#111110" stroke="#66645d"/>
+<circle r="111" fill="none" stroke="#383631" stroke-width="6"/>
+<circle r="99" stroke="#77736b" fill="#191917"/>
+<circle r="94" fill="#0b0b0a" stroke="#45433c"/>${blades}
+<circle r="34" fill="#10100f" stroke="#514e46"/>
+<circle r="27" fill="#080807" stroke="#292824"/>
+<circle cy="-112" r="4" fill="#D9643A"/>
+</svg></div>
+<div class="stats" id="blk_metrics_01"><div><strong>1.05 GB</strong><small>Base model</small></div><div><strong>18.35 tok/s</strong><small>CPU decode</small></div><div><strong>30.7 MiB</strong><small>Per lens</small></div></div>
+${sections.map(([id, , title, body]) => `<section id="blk_${id}_01"><h2>${title}</h2><p>${body}</p></section>`).join('')}
+<footer id="blk_footer_01">Twarga AI Labs <a href="#blk_nav_01">Back to top ↑</a></footer>
+</body></html>`;
 
 export const PREVIEW_SITEFORGE: SiteForgeResponse = {
-  score: 1.0,
+  score: 1,
   html: PREVIEW_SITEFORGE_HTML,
   document: {
     schema_version: 1,
-    revision: 0,
+    revision: 4,
     lang: 'en',
-    page_title: 'DraftingBench — Offline CAD Viewer',
-    meta_description: 'Open DWG and DXF drawings locally on a standard laptop.',
-    theme: {
-      ramp: 'graphite',
-      mode: 'dark',
-      accent_hex: '#D9643A',
-      font_pairing: 'technical',
-    },
+    page_title: 'Linsang v1.0 · Twarga AI Labs',
+    meta_description: 'Three interchangeable lenses on one local model.',
+    theme: { ramp: 'obsidian', mode: 'dark', accent_hex: '#D9643A', font_pairing: 'technical' },
     blocks: [
-      { id: 'blk_nav_01', block: { kind: 'nav_quiet' } },
-      { id: 'blk_hero_01', block: { kind: 'hero_split' } },
-      { id: 'blk_steps_01', block: { kind: 'workflow_steps' } },
-      { id: 'blk_footer_01', block: { kind: 'footer_minimal' } },
-    ],
+      ['nav', 'nav_quiet'],
+      ['hero', 'hero_split'],
+      ['metrics', 'metric_strip'],
+      ...sections,
+      ['footer', 'footer_minimal'],
+    ].map(([id, kind]) => ({ id: `blk_${id}_01`, block: { kind } })),
   },
 };
 
@@ -306,11 +249,11 @@ export const PREVIEW_INVOICE: InvoiceDoc = {
 };
 
 export const PREVIEW_HUMANVOICE_DRAFT =
-  'Running a 1.7B specialist locally on a laptop CPU still feels quieter and faster than waiting on a cloud queue for everyday work';
+  'I started a draft on the train and finished it standing on the platform. The model ran on the CPU the whole way. I never had to check whether the station had Wi-Fi.';
 
 export const PREVIEW_HUMANVOICE_HISTORY = [
-  'Focused tools with strict local checks beat bloated general wrappers every time',
-  'Offline software opens in milliseconds and never asks for an API key',
+  'I changed the headline twice. Both times the rest of the page stayed exactly where I left it.',
+  'The café lost its connection halfway through the invoice run. I only noticed when I tried to send the results.',
 ];
 
 export const PREVIEW_KB_RESPONSE: KbQueryResponse = {

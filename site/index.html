@@ -1,330 +1,508 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linsang v1.0 — One 1 GB local AI system by Twarga AI Labs</title><meta name="description" content="One 1.05 GB brain (LiquidAI/LFM3-1.7B) with interchangeable .lnsg lenses and deterministic Rust verifiers. Runs offline on any laptop CPU."><style>:root {
-  --bg-deep: #12110F;
-  --bg-page: #161513;
-  --bg-card: #1C1A18;
-  --bg-raised: #262421;
-  --hairline: rgba(239, 233, 222, 0.08);
-  --hairline-strong: rgba(239, 233, 222, 0.16);
-  --ink: #EFE9DE;
-  --ink-2: #B3ABA0;
-  --ink-3: #958E84;
-  --accent: #D9643A;
-  --accent-ink: #141413;
-  --btn-bg: #EFE9DE;
-  --btn-ink: #141413;
-  --positive: #4CC38A;
-  --negative: #E5484D;
-  --shadow-sm: none;
-  --font-sans: "Geist", "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-display: "Geist", "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono", "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linsang v1.0 · Local AI with interchangeable lenses · Twarga AI Labs</title>
+<meta name="description" content="Run one 1.05 GB model offline. Swap lenses to build pages, check invoices and edit prose. Inspect the benchmarks, generated HTML and execution trace.">
+<style>
+:root {
+  color-scheme:dark;
+  --deep:#0B0B0A; --page:#111110; --stage:#161614; --raised:#201F1D;
+  --paper:#EFE9DE; --secondary:#AAA398; --muted:#8A847A;
+  --accent:#D9643A; --ink:#E87D55; --line:rgba(239,233,222,.08);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:400 16px/1.55 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:var(--page); color:var(--paper); scroll-padding-top:60px;
 }
-*, *::before, *::after { box-sizing: border-box; }
-html { background: var(--bg-page); color: var(--ink); scroll-behavior: smooth; }
-body {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.55;
-  background: var(--bg-page);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
+* {box-sizing:border-box}
+body,h1,h2,h3,p,figure,blockquote,dl,dd,pre {margin:0}
+[hidden] {display:none !important}
+.wrap {width:min(88%,1320px); margin:auto}
+a,button,summary {
+  color:inherit; cursor:pointer; text-decoration:none;
+  transition:transform .16s var(--ease),color .16s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease);
 }
-a { color: inherit; text-decoration: none; }
-a:focus-visible, summary:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
+button {font:inherit; font-variant-numeric:inherit; background:none; border:none; padding:0}
+:focus-visible {outline:2px solid var(--ink); outline-offset:4px}
+img {display:block; width:100%; height:auto}
+code,small,figcaption,pre,dd,.mono {font:400 13px/1.6 var(--mono); font-variant-numeric:inherit}
+small,figcaption {color:var(--muted)}
+p {color:var(--secondary)}
+h1,h2,h3 {font-weight:500; letter-spacing:-.03em; line-height:1.1}
+h2 {font-size:clamp(32px,3.6vw,52px); margin-bottom:40px}
+h3 {font-size:24px}
+header {position:sticky; top:0; z-index:5; background:rgb(11 11 10 / 88%); backdrop-filter:blur(16px); border-bottom:1px solid var(--line)}
+nav,.brand,.links,.actions,.row,footer .wrap {display:flex; align-items:center; gap:24px}
+nav {height:59px; justify-content:space-between; font-size:14px}
+.brand {gap:8px; font-size:20px; font-weight:600; letter-spacing:-.03em; color:var(--paper)}
+.brand small {letter-spacing:0}
+.links {position:absolute; left:50%; transform:translateX(-50%); gap:32px; color:var(--secondary)}
+.actions {gap:12px; flex-wrap:wrap}
+.btn {display:inline-flex; justify-content:center; align-items:center; gap:12px; background:var(--paper); color:var(--page); font-size:14px; font-weight:500; padding:0 20px; min-height:48px; border-radius:8px; border:1px solid transparent}
+.secondary {background:var(--raised); color:var(--paper); border-color:var(--line)}
+nav .btn {min-height:36px; padding:0 16px}
+#toggle,.mobile {display:none}
+.scene {background:var(--deep); position:relative; isolation:isolate}
+.optics {position:absolute; z-index:-1; right:max(0px,50% - 820px); top:0; width:min(90%,1480px); height:100%; object-fit:cover; object-position:right center;
+  mask-image:linear-gradient(to right,transparent,#000 38%,#000 96%,transparent),linear-gradient(transparent,#000 16%,#000 82%,transparent),radial-gradient(ellipse 74% 78% at 70% 50%,#000 52%,transparent);
+  mask-composite:intersect}
+.intro {min-height:clamp(560px,44vw,720px); display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:48px 0}
+h1 {font-size:min(4.45vw,64px); line-height:1.03}
+.intro p {margin:24px 0 32px; font-size:18px; max-width:min(440px,43vw)}
+.studio {position:relative; isolation:isolate}
+.studio::before {content:""; position:absolute; inset:0 0 76%; background:var(--deep); z-index:-1}
+.window {background:var(--stage); border:1px solid rgba(239,233,222,.10); border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 24px 64px #0006; overflow:hidden}
+.window::before {content:""; display:block; margin:12px 16px; width:8px; height:8px; border-radius:50%; background:#3F3B36; box-shadow:16px 0 #3F3B36,32px 0 #3F3B36}
+.window img {border-top:1px solid var(--line)}
+figcaption {text-align:center; padding-top:20px}
+section.wrap {padding:96px 0}
+section + section,footer {border-top:1px solid var(--line)}
+.tabs {display:flex; gap:32px; box-shadow:inset 0 -1px var(--line); margin-bottom:40px}
+.tabs button {padding:12px 0; color:var(--secondary); border-bottom:2px solid transparent}
+.tabs [aria-selected=true] {color:var(--paper); border-color:var(--accent)}
+.split,.comparison {display:grid; grid-template-columns:1fr 1.15fr; gap:8%; align-items:center}
+.split {min-height:320px}
+.split p {max-width:44ch; margin:16px 0}
+.stat {font-size:clamp(44px,5vw,72px); line-height:1.1; letter-spacing:-.05em; margin-bottom:8px}
+.textlink {display:inline-block; color:var(--ink); text-decoration:underline; text-underline-offset:4px; text-decoration-color:rgb(232 125 85 / 40%)}
+.files {margin-top:16px; display:flex; gap:20px; color:var(--secondary)}
+.stage {background:var(--stage); border:1px solid var(--line); padding:32px; border-radius:12px; min-width:0}
+pre,blockquote {white-space:pre-wrap; overflow-wrap:anywhere; margin-top:16px}
+em {font-style:normal; color:var(--ink)}
+dl div,.line {display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+dl div,.sample {padding:16px 0; border-bottom:1px solid var(--line)}
+dl div:last-child,.sample:last-child {border:0; padding-bottom:0}
+dd {font-size:16px; text-align:right}
+.comparison {grid-template-columns:2fr 1fr; gap:6%}
+.chart {min-width:0}
+.axis {display:flex; justify-content:space-between; color:var(--muted); margin-top:20px}
+.track {height:16px; margin-top:8px; display:grid; grid-template-columns:repeat(4,1fr); border-right:1px solid var(--line)}
+.track i {grid-row:1; border-left:1px solid var(--line)}
+.track i:nth-child(1) {grid-column:1}
+.track i:nth-child(2) {grid-column:2}
+.track i:nth-child(3) {grid-column:3}
+.track i:nth-child(4) {grid-column:4}
+.track b {grid-area:1/1/2/5; background:var(--bar); transform-origin:left; transform:scaleX(var(--value)); transition:transform .28s var(--ease); border-radius:0 3px 3px 0}
+.bar {margin-bottom:24px}
+.bar small {margin-left:8px}
+.facts div {padding:24px 0}
+.facts div+div {border-top:1px solid var(--line)}
+.facts h3 {font-size:clamp(24px,2.3vw,36px); margin-bottom:8px}
+details {margin-top:40px; border-block:1px solid var(--line)}
+summary {padding:20px 0}
+details p {margin:0 0 20px; max-width:88ch; overflow-wrap:anywhere}
+details h3 {margin:28px 0 12px; font-size:20px}
+.pipeline {display:grid; grid-template-columns:repeat(4,1fr)}
+.pipeline article {padding:0 24px; border-left:1px solid var(--line)}
+.pipeline article:first-child {padding-left:0; border:none}
+.pipeline h3 {font-size:20px; margin-bottom:16px}
+.pipeline small {color:var(--ink)}
+.cinema {position:relative; border-radius:14px; overflow:hidden; background:var(--deep)}
+.cinema img {aspect-ratio:16/9; object-fit:cover}
+.overlay {position:absolute; inset:auto 5% 11%; max-width:34%}
+.overlay h3 {font-size:clamp(30px,3.6vw,56px); margin-bottom:12px}
+.overlay p {max-width:36ch}
+.master {margin-top:24px; justify-content:space-between; flex-wrap:wrap; overflow-wrap:anywhere}
+footer {background:var(--deep); font-size:14px; color:var(--secondary)}
+footer .wrap {padding:48px 0; flex-wrap:wrap; justify-content:space-between}
+footer .row {flex-wrap:wrap; gap:16px}
+@media (hover:hover) and (pointer:fine) {
+  a:hover,summary:hover,.tabs button:hover {color:var(--paper)}
+  .btn:hover {background-color:white; color:var(--page)}
+  .secondary:hover,#toggle:hover {background-color:#302e2a; color:var(--paper)}
 }
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 8px;
-  background: var(--btn-bg);
-  color: var(--btn-ink);
-  padding: 8px 12px;
-  border-radius: 8px;
-  z-index: 40;
+.btn:active,button:active,summary:active {transform:scale(.97)}
+@media (max-width:1000px) {
+  .pipeline {grid-template-columns:1fr 1fr; row-gap:32px}
+  .pipeline article:nth-child(odd) {border:none; padding-left:0}
+  .tabs {gap:20px; font-size:14px}
+  .split,.comparison {gap:4%}
+  .stage {padding:20px}
+  .links {gap:16px}
+  .intro {min-height:480px}
+  .optics {object-fit:contain; width:92%; background:var(--deep); mask-image:linear-gradient(to right, transparent,#000 38%,#000 96%,transparent),radial-gradient(ellipse 70% 45% at 70% 50%,#000 54%,transparent)}
+  .intro p {font-size:16px}
+  .btn {padding:0 12px}
 }
-.skip-link:focus { left: 16px; }
-.shell { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
-.section { padding: 80px 0; }
-.section + .section { border-top: 1px solid var(--hairline); }
-.section-compact { padding: 36px 0; border-top: 1px solid var(--hairline); }
-.section-head { max-width: 640px; margin-bottom: 40px; }
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ink-3);
-  margin-bottom: 16px;
+@media (max-width:880px) {
+  #toggle {display:grid; place-items:center; width:40px; height:40px; border-radius:8px}
+  nav .row {gap:8px}
+  .desktop,.links {display:none}
+  .mobile {display:block}
+  .links.open {display:grid; top:60px; width:100%; background:var(--deep); padding:12px 6% 24px; gap:0; border-bottom:1px solid var(--line)}
+  .links a {padding:12px 0}
+  .split,.comparison {grid-template-columns:100%; gap:32px}
+  .facts {display:grid; grid-template-columns:repeat(3,1fr); gap:20px}
+  .facts div+div {border:none}
+  .tabs {display:grid; grid-template-columns:1fr 1fr; gap:0 12px}
+  .tabs button {text-align:left}
 }
-.dot { width: 6px; height: 6px; border-radius: 3px; background: var(--accent); display: inline-block; }
-h1 {
-  font-family: var(--font-display);
-  font-size: 56px;
-  line-height: 1.05;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  margin: 0 0 20px;
-  color: var(--ink);
+@media (max-width:760px) {
+  .wrap {width:90%}
+  .intro .actions {width:100%}
+  .intro {padding:56px 0 0; min-height:0}
+  h1 {font-size:clamp(28px,9.2vw,38px)}
+  .intro p {max-width:440px; margin:20px 0 24px}
+  .optics {position:relative; width:100%; height:88vw; object-fit:cover; object-position:96% center; mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+  .scene {display:flex; flex-direction:column-reverse}
+  .studio .window::before {margin:8px 12px; width:6px; height:6px}
+  section.wrap {padding:60px 0}
+  h2,.tabs {margin-bottom:24px}
+  .facts,.pipeline {display:block}
+  .facts div+div {border-top:1px solid var(--line)}
+  .pipeline article {padding:0; border:none}
+  .pipeline article+article {margin-top:32px}
+  .pipeline h3 {margin-bottom:8px}
+  .overlay {position:static; max-width:none; padding:20px}
+  .overlay h3 {margin-bottom:8px}
+  .bar small {display:block; margin:0}
+  .line {font-size:14px}
+  .actions {gap:8px}
+  .line code {white-space:nowrap}
+  .actions .btn {font-size:13px; padding:0 10px; min-height:44px}
+  .brand {font-size:18px; gap:4px}
+  nav .btn {padding:0 12px; font-size:13px}
+  figcaption,.tabs button {font-size:12px}
 }
-h2 {
-  font-family: var(--font-display);
-  font-size: 32px;
-  line-height: 1.15;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  margin: 0 0 12px;
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition:none}
+  .btn:active,button:active,summary:active {transform:none}
 }
-h3 {
-  font-size: 17px;
-  line-height: 1.3;
-  font-weight: 500;
-  margin: 0 0 8px;
-}
-p { margin: 0; color: var(--ink-2); }
-.subhead { font-size: 18px; line-height: 28px; color: var(--ink-2); max-width: 560px; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  padding: 0 20px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  border: 1px solid transparent;
-  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), transform 140ms var(--ease);
-}
-.btn:active { transform: scale(0.97); }
-.btn-primary { background: var(--btn-bg); color: var(--btn-ink); }
-.btn-primary:hover { opacity: 0.92; }
-.btn-accent { background: var(--accent); color: var(--accent-ink); }
-.btn-secondary { background: var(--bg-raised); color: var(--ink); border-color: var(--hairline-strong); }
-.btn-secondary:hover { border-color: var(--ink-3); }
-.btn-nav { height: 34px; padding: 0 14px; font-size: 13px; }
-.tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
-.nav-wrap {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--bg-deep);
-  border-bottom: 1px solid var(--hairline);
-}
-.nav-bar {
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--ink); }
-.nav-links { display: flex; align-items: center; gap: 24px; font-size: 14px; color: var(--ink-2); }
-.nav-links a:hover { color: var(--ink); }
-.hero-split {
-  padding-top: 88px;
-  padding-bottom: 80px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: 48px;
-  align-items: center;
-}
-.hero-editorial { padding-top: 96px; padding-bottom: 56px; }
-.hero-editorial-inner { max-width: 780px; }
-.hero-editorial .caption { margin-top: 24px; font-size: 13px; color: var(--ink-3); font-family: var(--font-mono); }
-.panel {
-  background: var(--bg-card);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: var(--shadow-sm);
-}
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--hairline);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.console-lines {
-  background: var(--bg-deep);
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  padding: 16px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 22px;
-  color: var(--ink-2);
-  margin-bottom: 16px;
-  overflow-x: auto;
-}
-.console-lines div:last-child { color: var(--ink); }
-.mini-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.mini-metric {
-  background: var(--bg-raised);
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  padding: 12px;
-}
-.mini-metric .m-val { font-family: var(--font-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
-.mini-metric .m-lbl { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.stat-card {
-  background: var(--bg-card);
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  padding: 20px;
-  box-shadow: var(--shadow-sm);
-}
-.stat-label { font-size: 13px; color: var(--ink-3); margin-bottom: 12px; }
-.stat-value { font-size: 30px; line-height: 1.05; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
-.stat-cmp { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); margin-top: 8px; }
-.logo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
-.logo-caption { font-size: 13px; color: var(--ink-3); }
-.logo-list { display: flex; flex-wrap: wrap; gap: 28px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
-.asym-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
-.stack { display: flex; flex-direction: column; gap: 16px; }
-.card {
-  background: var(--bg-card);
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  padding: 24px;
-  box-shadow: var(--shadow-sm);
-}
-.card-primary { background: var(--bg-raised); }
-.icon-box {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--hairline);
-  background: var(--bg-deep);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-2);
-  margin-bottom: 16px;
-}
-.feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.diagram-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.diagram-node {
-  background: var(--bg-card);
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  padding: 16px;
-}
-.diagram-node.is-hl { border-color: var(--accent); background: var(--bg-raised); }
-.diagram-meta { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
-.diagram-caption { margin-top: 16px; font-size: 13px; color: var(--ink-3); }
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: var(--bg-card);
-}
-table { width: 100%; border-collapse: collapse; min-width: 560px; }
-th, td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--hairline); font-size: 14px; }
-th { font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--bg-deep); }
-tr:last-child td { border-bottom: 0; }
-tr.is-hl td { background: var(--bg-raised); color: var(--ink); font-weight: 500; }
-.num-col { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.table-foot { margin-top: 12px; font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); }
-.split-2 { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; align-items: start; }
-.code-card {
-  background: var(--bg-deep);
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.code-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--hairline);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-3);
-}
-pre { margin: 0; padding: 20px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 22px; color: var(--ink); }
-.steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.step-num { font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; margin-bottom: 12px; }
-.cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.cmp-list { margin: 16px 0 0; padding-left: 18px; color: var(--ink-2); display: flex; flex-direction: column; gap: 8px; }
-.quote-inner { max-width: 720px; }
-.quote-text { font-family: var(--font-display); font-size: 28px; line-height: 1.3; font-weight: 400; color: var(--ink); margin: 0 0 20px; }
-.quote-meta { font-size: 14px; color: var(--ink-3); }
-.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.pricing-grid .card { display: flex; flex-direction: column; }
-.pricing-grid .btn { margin-top: auto; align-self: flex-start; }
-.plan-price { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); margin: 12px 0 4px; }
-.plan-period { font-size: 13px; color: var(--ink-3); margin-bottom: 16px; }
-.plan-list { margin: 16px 0 24px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2); }
-.plan-list li { display: flex; align-items: center; gap: 8px; }
-.faq-list { border-top: 1px solid var(--hairline); max-width: 760px; }
-details { border-bottom: 1px solid var(--hairline); padding: 16px 0; }
-summary { cursor: pointer; font-size: 16px; font-weight: 500; color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; }
-summary::-webkit-details-marker { display: none; }
-details p { margin-top: 12px; max-width: 680px; }
-.cta-band {
-  background: var(--bg-card);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  padding: 40px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-}
-.changelog-list { border-top: 1px solid var(--hairline); }
-.changelog-row {
-  display: grid;
-  grid-template-columns: 120px 100px minmax(0, 1fr);
-  gap: 20px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--hairline);
-  align-items: baseline;
-}
-.footer-wrap { border-top: 1px solid var(--hairline); padding: 40px 0; background: var(--bg-deep); }
-.footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; }
-.footer-links { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--ink-3); }
-.footer-links a:hover { color: var(--ink); }
-@media (max-width: 768px) {
-  .shell { padding: 0 20px; }
-  .section { padding: 56px 0; }
-  .section-compact { padding: 28px 0; }
-  h1 { font-size: 36px; line-height: 1.08; }
-  h2 { font-size: 26px; }
-  .nav-links { display: none; }
-  .hero-split, .asym-grid, .feature-grid, .diagram-row, .split-2, .steps-grid, .cmp-grid, .pricing-grid {
-    grid-template-columns: minmax(0, 1fr);
+</style>
+</head>
+<body id="top">
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><svg viewBox="0 0 32 32"
+  width="32"
+  height="32"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <path
+    d="M2.5 21.5C5.5 21.5 7.2 19.8 8.8 17.5L10.6 18.9C8.6 21.8 6.2 23.8 2.5 23.8V21.5Z"
+    fill="currentColor"
+    opacity="0.55"
+  />
+  <path
+    d="M9.6 15.8C11.4 13.4 13.4 11.8 15.6 11.0L13.2 17.4L9.8 24.0H7.1L10.8 17.2L9.6 15.8Z"
+    fill="currentColor"
+  />
+  <path
+    d="M16.9 10.6C18.6 10.2 20.3 10.1 21.9 10.3L19.2 16.7C17.6 16.6 16.1 16.8 14.6 17.2L16.9 10.6Z"
+    fill="currentColor"
+  />
+  <path
+    d="M23.2 10.5L25.0 9.0L25.8 10.6L29.5 12.2L26.8 14.4L23.6 13.9L22.0 16.9L26.4 24.0H23.4L19.8 17.6L23.2 10.5Z"
+    fill="currentColor"
+  />
+  <circle cx="25.8" cy="11.9" r="1.05" fill="var(--accent, #D9643A)" />
+</svg> Linsang <small>v1.0</small></a>
+    <div id="menu" class="links">
+      <a href="#lenses">Lenses</a><a href="#benchmarks">Benchmarks</a>
+      <a href="#architecture">Architecture</a><a href="#film">Film</a>
+      <a class="mobile" href="https://github.com/Twarga/linsang">GitHub</a>
+    </div>
+    <div class="row">
+      <a class="desktop" href="https://github.com/Twarga/linsang">GitHub</a>
+      <a class="btn" href="https://github.com/Twarga/linsang">Get source</a>
+      <button id="toggle" aria-label="Navigation menu" aria-expanded="false" aria-controls="menu">
+        <svg width="20" height="20" aria-hidden="true"><path d="M1 7H19M1 13H19" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </nav>
+</header>
+<main>
+  <div class="scene">
+    <img class="optics" src="assets/hero-optics.webp" width="1600" height="900" fetchpriority="high" alt="">
+    <div class="intro wrap">
+      <h1>One 1 GB brain.<br>Snap-on intelligence.</h1>
+      <p>Keep LiquidAI/LFM3-1.7B resident in 1,252 MiB of laptop RAM and swap verified .lnsg cartridges in milliseconds. Pure Rust, zero cloud lock-in, open provenance.</p>
+      <div class="actions">
+        <a class="btn" href="#benchmarks">Explore benchmarks</a>
+        <a class="btn secondary" href="#film">Watch launch film</a>
+      </div>
+    </div>
+  </div>
+  <figure class="studio">
+    <div class="wrap window"><img src="assets/studio-preview.webp" width="1440" height="900" alt="Linsang Studio showing SiteForge’s page brief, editable document blocks and desktop preview"></div>
+    <figcaption class="wrap">Linsang Studio v1.0 · 3.4 MB Tauri binary · &lt; 45 MB UI RAM · 1,252 MiB daemon RSS</figcaption>
+  </figure>
+
+  <section class="wrap" id="lenses">
+    <h2>Interchangeable lenses</h2>
+    <div class="tabs" role="tablist" aria-label="Lenses">
+      <button role="tab" aria-selected="true" aria-controls="siteforge" id="site-tab">35mm · SiteForge</button>
+      <button role="tab" aria-selected="false" aria-controls="docvault" id="doc-tab">50mm · DocVault</button>
+      <button role="tab" aria-selected="false" aria-controls="humanvoice" id="voice-tab">85mm · HumanVoice</button>
+      <button role="tab" aria-selected="false" aria-controls="microindex" id="kb-tab">KB · MicroIndex</button>
+    </div>
+    <div class="split" id="siteforge" role="tabpanel" aria-labelledby="site-tab" tabindex="0">
+      <div>
+        <div class="stat">94.0%</div><h3>SiteForge 50</h3>
+        <p>SiteForge built 29/30 pages and applied 18/20 edits. On patches, it passed 90.0% against Gemma-4-12B’s 40.0%.</p>
+        <a class="textlink" href="siteforge_generated.html">Inspect unmodified 1.7B SiteForge.lnsg page</a>
+        <div class="files mono"><a href="site_doc.json">Site JSON</a><a href="generation_trace.json">Trace JSON</a></div>
+      </div>
+      <div class="stage">
+        <small>DeltaLock · rev 0 → rev 1 · headline diff</small>
+        <pre>{
+  "op": "update",
+  "target_id": "blk_hero_01",
+  "fields": {
+    <em>"headline": "One 1 GB brain with snap-on lenses"</em>
   }
-  .hero-split { padding-top: 48px; padding-bottom: 56px; gap: 32px; }
-  .hero-editorial { padding-top: 56px; padding-bottom: 44px; }
-  .console-lines { font-size: 12px; white-space: nowrap; }
-  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mini-metrics { grid-template-columns: minmax(0, 1fr); }
-  .changelog-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .cta-band { padding: 28px; }
+}</pre>
+      </div>
+    </div>
+    <div class="split" id="docvault" role="tabpanel" aria-labelledby="doc-tab" tabindex="0" hidden>
+      <div>
+        <div class="stat">98.0%</div><h3>DocVault 200</h3>
+        <p>DocVault passed 40/40 contracts and 100/100 invoices. On receipts, it passed 56/60 against Gemma-4-12B’s 14/60.</p>
+        <p>The Rust verifier checks totals in integer cents.</p>
+      </div>
+      <div class="stage">
+        <small>Invoice · fixed-point example</small>
+        <dl><div><dt>Line items</dt><dd>Σ cents</dd></div><div><dt>Tax</dt><dd>+ tax cents</dd></div>
+        <div><dt>Invoice total</dt><dd>− billed cents</dd></div><div><dt>Reconciliation</dt><dd><em>0¢ drift</em></dd></div></dl>
+      </div>
+    </div>
+    <div class="split" id="humanvoice" role="tabpanel" aria-labelledby="voice-tab" tabindex="0" hidden>
+      <div>
+        <div class="stat">93.0%</div><h3>HumanVoice clean pass</h3>
+        <p>With 0 closed-LLM training rows, v2-clean averaged 0.00 hashtags, emojis, em dashes and thinking leaks. HumanPulse scored it above raw LFM3 in 96.2% of strict53 comparisons.</p>
+      </div>
+      <div class="stage">
+        <small>Illustrative edit</small>
+        <div class="sample"><small>Raw</small><p>We are pleased to announce the availability of offline invoice verification. #ProductUpdate</p></div>
+        <div class="sample"><small>Clean</small><div>You can now check invoices offline.</div></div>
+      </div>
+    </div>
+    <div class="split" id="microindex" role="tabpanel" aria-labelledby="kb-tab" tabindex="0" hidden>
+      <div>
+        <div class="stat">4.64 ms</div><h3>MicroIndex p95 lookup</h3>
+        <p>Retrieve passages with source references from a local knowledge pack. MicroIndex used &lt; 2 MB of RAM and needs no ONNX runtime.</p>
+      </div>
+      <div class="stage">
+        <small>How does ZeroPack verify a cartridge?</small>
+        <blockquote>“<code>section_blake3</code> verifies every section at install time”</blockquote>
+        <p><a class="textlink mono" href="https://github.com/Twarga/linsang/blob/main/docs/ARCHITECTURE.md">Architecture §4.1</a></p>
+        <dl><div><dt>Token budget</dt><dd>225 / 450</dd></div></dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="benchmarks">
+    <h2>Benchmarks</h2>
+    <div class="tabs" role="tablist" aria-label="Benchmark metric">
+      <button role="tab" id="docs" aria-selected="true" aria-controls="plot">DocVault 200</button>
+      <button role="tab" id="patch" aria-selected="false" aria-controls="plot">SiteForge Patch</button>
+      <button role="tab" id="clean" aria-selected="false" aria-controls="plot">HumanVoice Clean</button>
+      <button role="tab" id="speed" aria-selected="false" aria-controls="plot">CPU Speed</button>
+    </div>
+    <div class="comparison">
+      <div class="chart" id="plot" role="tabpanel" aria-labelledby="docs" tabindex="0">
+        <div id="bars"></div>
+        <div class="axis mono" aria-hidden="true"></div>
+        <p id="unit" class="mono"></p>
+      </div>
+      <div class="facts">
+        <div><h3>1.7B vs 12B–14.8B</h3><p>Model sizes in the T4 comparison</p></div>
+        <div><h3>6.5×–7.5×</h3><p>Faster on DocVault than Qwen and Gemma on the same T4</p></div>
+        <div><h3>100% open provenance</h3><p>Trace the base weights, adapters and verifier code in the <a class="textlink" href="https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md">model card</a>.</p></div>
+      </div>
+    </div>
+    <details>
+      <summary>Methodology, full results and limitations</summary>
+      <h3>What the T4 comparison measures</h3>
+      <p>We tested the adapted Linsang system against zero-shot models in 4-bit NF4 on a Colab Tesla T4 with 14.6 GB VRAM. Rivals ran without grammar constraints. Parameter counts come from Hugging Face safetensors.total. The comparison includes the effect of tooling and task-specific training.</p>
+      <p>thinkingmachines/Inkling-2-Mini (26.39B) and Qwen/Qwen4-35B-A3B (56.82B) exceeded T4 memory. We skipped both because A100, G4 and L4 hardware was unavailable.</p>
+      <h3>DocVault 200</h3>
+      <p>Linsang passed 196/200 (98.0%, 1.22 s). google/gemma-4-12B-it passed 153/200 (76.5%, 9.14 s), Qwen/Qwen3-14B passed 120/200 (60.0%, 7.91 s) and raw LFM3-1.7B passed 113/200 (56.5%, 0.96 s). Receipt passes were 56/60, 14/60, 21/60 and 0/60 respectively.</p>
+      <p>In a separate Q4_K_M CPU check, 1/15 receipts drifted by 20 cents. The Rust verifier caught the discrepancy.</p>
+      <h3>SiteForge 50</h3>
+      <p>Rivals did not receive the full Rust struct definitions for generation. All models received the full DeltaLock operation schema for patches. The chart isolates patches.</p>
+      <p>Linsang passed 47/50 (94.0%), with 29/30 generations and 18/20 patches. Rivals each generated 0/30 valid pages. Gemma passed 8/50 (16.0%, 8/20 patches), Qwen 6/50 (12.0%, 6/20) and raw LFM3 2/50 (4.0%, 2/20).</p>
+      <h3>HumanVoice 71</h3>
+      <p>We excluded 669 ai_opus_* rows from v2-clean, leaving zero closed-LLM training rows. Clean pass measures formatting. HumanPulse v2-clean is an automated classifier. Its scores do not establish human authorship or reader preference.</p>
+      <p>Mean p_human (all71 / strict53) was 0.773 / 0.850 for real human writing, 0.687 / 0.688 for Gemma, 0.656 / 0.624 for Linsang v2-clean, 0.581 / 0.538 for Qwen and 0.042 / 0.034 for raw LFM3. Linsang’s automated win rates against raw were 95.8% / 96.2%.</p>
+      <h3>Local CPU run</h3>
+      <p>The tlab Intel i7-10610U used 0 GPUs. CPU Speed shows raw decode throughput. Linsang’s idle daemon used 1,252 MiB RSS and reached 1,313 MiB peak VmHWM during the SiteForge build.</p>
+      <p>SiteForge.lnsg generated 918 tokens at 14.18 tok/s for rev 0 and scored 1.00. The rev 1 natural-language edit recorded prefix_freeze_hit: true and 19.7% TokenJump. Verified patches at rev 3–4 took 1.3–2.1 ms.</p>
+      <p>PrefixFreeze cut SiteForge time from 6,287 ms to 1,956 ms (3.21×) and DocVault from 9,962 ms to 3,934 ms (2.53×).</p>
+      <h3>Verification boundaries</h3>
+      <p>truth_probe is disabled after scoring 0.5268 AUROC. A passing structural check cannot guarantee factual accuracy. The Codex Astra Scalpel #3c security audit reported 0 critical, 0 high and 0 medium findings, with 3 low findings deferred.</p>
+    </details>
+  </section>
+
+  <section class="wrap" id="architecture">
+    <h2>Architecture</h2>
+    <div class="pipeline">
+      <article><h3><small>01 ·</small> ZeroPack</h3><p>Verify each immutable .lnsg cartridge at install. Each lens carries a 30.74 MiB f16 GGUF adapter.</p></article>
+      <article><h3><small>02 ·</small> LFM3-1.7B</h3><p>Keep LiquidAI/LFM3-1.7B Q4_K_M resident as lenses change. The base weights occupy 1,048.7 MiB (1.05 GB).</p></article>
+      <article><h3><small>03 ·</small> route_probe</h3><p>The 20,587 B router picked the right lens for 10/10 unseen prompts. Minimum confidence was 0.9763.</p></article>
+      <article><h3><small>04 ·</small> Rust + DeltaLock</h3><p>Deterministic Rust verifiers check the output. DeltaLock applies edits in order and rejects stale revisions.</p></article>
+    </div>
+  </section>
+
+  <section class="wrap" id="film">
+    <h2>Launch film</h2>
+    <div class="cinema">
+      <img src="assets/film-poster.webp" onerror="this.onerror=null;this.src='assets/hero-optics.webp'" loading="lazy" width="1920" height="1080" alt="">
+      <div class="overlay">
+        <h3>1 Gigabyte.</h3>
+        <p class="mono">62s · 1920×1080 · 60 FPS · Deterministic Chromium + procedural score</p>
+      </div>
+    </div>
+    <div class="row master">
+      <p class="mono">Launch film master (film/out/linsang_1gb_1080p60.mp4)</p>
+      <div class="actions"><a class="textlink" href="https://github.com/Twarga/linsang/tree/main/film">Film source</a><a class="btn secondary" href="siteforge_generated.html">SiteForge page</a></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" href="#top"><svg viewBox="0 0 32 32"
+  width="32"
+  height="32"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <path
+    d="M2.5 21.5C5.5 21.5 7.2 19.8 8.8 17.5L10.6 18.9C8.6 21.8 6.2 23.8 2.5 23.8V21.5Z"
+    fill="currentColor"
+    opacity="0.55"
+  />
+  <path
+    d="M9.6 15.8C11.4 13.4 13.4 11.8 15.6 11.0L13.2 17.4L9.8 24.0H7.1L10.8 17.2L9.6 15.8Z"
+    fill="currentColor"
+  />
+  <path
+    d="M16.9 10.6C18.6 10.2 20.3 10.1 21.9 10.3L19.2 16.7C17.6 16.6 16.1 16.8 14.6 17.2L16.9 10.6Z"
+    fill="currentColor"
+  />
+  <path
+    d="M23.2 10.5L25.0 9.0L25.8 10.6L29.5 12.2L26.8 14.4L23.6 13.9L22.0 16.9L26.4 24.0H23.4L19.8 17.6L23.2 10.5Z"
+    fill="currentColor"
+  />
+  <circle cx="25.8" cy="11.9" r="1.05" fill="var(--accent, #D9643A)" />
+</svg> Linsang</a>
+      <span>Twarga AI Labs · MIT OR Apache-2.0</span>
+    </div>
+    <div class="row">
+      <a href="https://github.com/Twarga/linsang">GitHub</a>
+      <a href="https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md">Technical Report</a>
+      <a href="https://github.com/Twarga/linsang/blob/main/docs/SECURITY_AUDIT_V1.md">Security Audit</a>
+      <a href="https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md">Model Card</a>
+      <a href="siteforge_generated.html">Raw 1.7B SiteForge Proof</a>
+      <a href="generation_trace.json">Trace JSON</a>
+    </div>
+    <small>Code and LoRAs · MIT OR Apache-2.0 &nbsp; / &nbsp; Base weights · LFM Open License v1.0</small>
+  </div>
+</footer>
+<script>
+const menu = document.querySelector('#menu');
+const toggle = document.querySelector('#toggle');
+function setMenu(open) {
+  menu.classList.toggle('open', open);
+  toggle.setAttribute('aria-expanded', String(open));
 }
-</style></head><body><a class="skip-link" href="#main">Skip to content</a><header id="blk_nav_01" class="nav-wrap"><div class="shell nav-bar"><a class="brand" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="14" height="2.5" rx="1.25" fill="currentColor"/><rect x="6" y="10.75" width="16" height="2.5" rx="1.25" fill="var(--accent)"/><rect x="2" y="15.5" width="12" height="2.5" rx="1.25" fill="currentColor"/></svg><span>Linsang</span></a><nav class="nav-links" aria-label="Primary"><a href="#blk_arch_01">Architecture</a><a href="#blk_bench_01">Benchmarks</a><a href="#blk_lenses_01">Lenses</a><a href="#blk_faq_01">FAQ</a></nav><a class="btn btn-primary btn-nav" href="https://github.com/Twarga/linsang">GitHub</a></div></header><main id="main"><section id="blk_hero_01" class="shell hero-split"><div><div class="eyebrow"><span class="dot"></span><span>Twarga AI Labs · v1.0-clean</span></div><h1>One 1 GB brain with snap-on lenses</h1><p class="subhead">Keep LiquidAI/LFM3-1.7B hot in 1.25 GB of laptop RAM and swap verified .lnsg cartridges in milliseconds. Pure Rust, zero cloud lock-in, 100% open training provenance.</p><div class="actions"><a class="btn btn-accent" href="#blk_bench_01">Inspect benchmarks</a><a class="btn btn-secondary" href="https://github.com/Twarga/linsang">View source</a></div></div><div class="panel" aria-label="Product preview"><div class="panel-head"><span>linsangd v1.0 · CPU</span><span class="tabular">local runtime</span></div><div class="console-lines"><div>$ linsang-pack verify siteforge</div><div>ok: 5 packs · BLAKE3 intact</div><div>route: siteforge_gen (0.9998)</div><div>DeltaLock rev 4 · score 1.00</div></div><div class="mini-metrics"><div class="mini-metric"><div class="m-val">1.05 GB</div><div class="m-lbl">Base weights</div></div><div class="mini-metric"><div class="m-val">1,252 MiB</div><div class="m-lbl">Idle CPU RAM</div></div><div class="mini-metric"><div class="m-val">98.0%</div><div class="m-lbl">DocVault 200</div></div></div></div></section><section id="blk_metrics_01" class="section"><div class="shell metrics-grid"><div class="stat-card"><div class="stat-label">DocVault 200</div><div class="stat-value">98.0%</div><div class="stat-cmp">vs 76.5% Gemma-4-12B</div></div><div class="stat-card"><div class="stat-label">SiteForge Patch</div><div class="stat-value">90.0%</div><div class="stat-cmp">vs 40.0% Gemma-4-12B</div></div><div class="stat-card"><div class="stat-label">CPU generation</div><div class="stat-value">18.35 tok/s</div><div class="stat-cmp">i7-10610U, 0 GPU</div></div><div class="stat-card"><div class="stat-label">PrefixFreeze</div><div class="stat-value">3.21x</div><div class="stat-cmp">6.29 s to 1.96 s TTFT</div></div></div></section><section id="blk_system_01" class="section"><div class="shell"><div class="section-head"><h2>Built like a camera body, not a chatbot</h2><p>One small base model stays resident while specialized cartridges handle narrow workflows with deterministic Rust verification.</p></div><div class="asym-grid"><div class="card card-primary"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg></div><h3>ZeroPack immutable .lnsg</h3><p>Single-file 64-byte aligned containers carrying explicit headers, BLAKE3 section digests, kind-specific base locks, and single-snapshot installation.</p></div><div class="stack"><div class="card"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg></div><h3>DeltaLock surgical edits</h3><p>Rejects duplicate JSON keys, enforces optimistic revisions, and rolls back automatically whenever a section fails verification.</p></div><div class="card"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></div><h3>MicroIndex offline knowledge</h3><p>Pure-Rust BM25 retrieval delivering bounded evidence packets up to 450 tokens with p95 latency of 4.64 ms and under 2 MB RAM.</p></div></div></div></div></section><section id="blk_arch_01" class="section"><div class="shell"><div class="section-head"><h2>Four layers from pack to output</h2><p>Every boundary is verified in pure Rust before anything reaches disk.</p></div><div class="diagram-row"><div class="diagram-node"><div class="diagram-meta">01 · store</div><h3>ZeroPack</h3><p>Owned BLAKE3 packs</p></div><div class="diagram-node is-hl"><div class="diagram-meta">02 · body</div><h3>LFM3-1.7B</h3><p>1.05 GB Q4_K_M CPU</p></div><div class="diagram-node"><div class="diagram-meta">03 · route</div><h3>route_probe</h3><p>20 KB head, 10/10</p></div><div class="diagram-node"><div class="diagram-meta">04 · proof</div><h3>Rust + DeltaLock</h3><p>Grammar + verifier</p></div></div><div class="diagram-caption">Experimental truth_probe (0.5268 AUROC) stays disabled; deterministic Rust checks gate output instead.</div></div></section><section id="blk_bench_01" class="section"><div class="shell"><div class="section-head"><h2>Head-to-head on locked evaluation suites</h2><p>Measured on Colab Tesla T4 (14.6 GB VRAM) across locked gauntlets with zero closed-LLM training data.</p></div><div class="table-wrap"><table><thead><tr><th>Model</th><th class="num-col">True params</th><th class="num-col">DocVault 200</th><th class="num-col">SiteForge Patch</th><th class="num-col">HumanVoice Clean</th><th class="num-col">DV latency</th></tr></thead><tbody><tr class="is-hl"><td>Linsang 1.7B (v1.0-clean)</td><td class="num-col">1.70B</td><td class="num-col">196/200 (98.0%)</td><td class="num-col">18/20 (90.0%)</td><td class="num-col">93.0%</td><td class="num-col">1.22 s</td></tr><tr><td>google/gemma-4-12B-it</td><td class="num-col">11.96B</td><td class="num-col">153/200 (76.5%)</td><td class="num-col">8/20 (40.0%)</td><td class="num-col">100.0%</td><td class="num-col">9.14 s</td></tr><tr><td>Qwen/Qwen3-14B</td><td class="num-col">14.77B</td><td class="num-col">120/200 (60.0%)</td><td class="num-col">6/20 (30.0%)</td><td class="num-col">77.5%</td><td class="num-col">7.91 s</td></tr><tr><td>Raw LiquidAI/LFM3-1.7B</td><td class="num-col">1.70B</td><td class="num-col">113/200 (56.5%)</td><td class="num-col">2/20 (10.0%)</td><td class="num-col">2.8%</td><td class="num-col">0.96 s</td></tr></tbody></table></div><div class="table-foot">Rivals ran zero-shot in 4-bit NF4 without grammar constraints; SiteForge patch gave every model the full DeltaLock op schema. Inkling-2-Mini (26.39B) and Qwen4-35B-A3B (56.82B) exceeded T4 VRAM. Full JSONs in benchmarks/phase5/.</div></div></section><section id="blk_lenses_01" class="section"><div class="shell"><div class="section-head"><h2>Three launch lenses plus offline knowledge</h2><p>Each LoRA adapter weighs 30.74 MiB in f16 GGUF and swaps lazily inside one daemon.</p></div><div class="feature-grid"><div class="card"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></div><h3>SiteForge.lnsg</h3><p>Generates and surgically patches 18 WCAG-checked blocks with 94.0% SiteForge 50 pass rate. This launch page was generated and patched with it.</p></div><div class="card"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6z"/><path d="M14 3v6h6"/></svg></div><h3>DocVault.lnsg</h3><p>Extracts invoices, receipts, and contracts to exact fixed-point cents with 98.0% pass rate (100/100 invoices, 56/60 POS receipts).</p></div><div class="card"><div class="icon-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg></div><h3>HumanVoice.lnsg</h3><p>Trained on 100% open zero-closed-LLM data; eliminates hashtag, emoji, and em-dash slop (93.0% clean pass, 96.2% strict53 automated win vs raw).</p></div></div></div></section><section id="blk_compare_01" class="section"><div class="shell"><div class="section-head"><h2>Naked 1.7B model versus Linsang system</h2></div><div class="cmp-grid"><div class="card"><h3>Naked 1.7B chatbot</h3><ul class="cmp-list"><li>4.0% SiteForge 50 pass rate (0/30 generate, 2/20 patch)</li><li>0/60 POS receipts extracted accurately on DocVault</li><li>2.8% clean pass on HumanVoice with 3.37 hashtags per post</li></ul></div><div class="card card-primary"><h3>Linsang 1.7B system</h3><ul class="cmp-list"><li>94.0% SiteForge 50 with DeltaLock patch and undo</li><li>98.0% DocVault 200 (56/60 receipts) backed by Rust math checks</li><li>1,252 MiB idle CPU RAM on tlab with 4.64 ms offline MicroIndex KB</li></ul></div></div></div></section><section id="blk_code_01" class="section"><div class="shell split-2"><div><h2>Patch one metric without rewriting the page</h2><p>DeltaLock checks base_revision, rejects duplicate JSON keys, and rolls back automatically if SiteVerifier fails.</p></div><div class="code-card"><div class="code-head"><span>patch.json</span><span>json</span></div><pre><code>{
-  &quot;base_revision&quot;: 0,
-  &quot;ops&quot;: [
-    {
-      &quot;op&quot;: &quot;update&quot;,
-      &quot;target_id&quot;: &quot;blk_hero_01&quot;,
-      &quot;fields&quot;: {
-        &quot;headline&quot;: &quot;One 1 GB brain with snap-on lenses&quot;
-      }
+toggle.onclick = () => {
+  setMenu(!menu.classList.contains('open'));
+  if (menu.classList.contains('open')) menu.firstElementChild.focus();
+};
+document.addEventListener('click', event => {
+  if (!toggle.contains(event.target)) setMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.classList.contains('open')) {
+    setMenu(false);
+    toggle.focus();
+  }
+});
+document.querySelector('nav').addEventListener('focusout', event => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(false);
+});
+matchMedia('(max-width:880px)').onchange = () => setMenu(false);
+
+const models = [
+  ['Linsang 1.7B (v1.0-clean)', '1.70B'],
+  ['Gemma-4-12B-it', '11.96B'],
+  ['Qwen3-14B', '14.77B'],
+  ['Raw LFM3-1.7B', '1.70B']
+];
+const cpuModels = [
+  ['Raw LFM3-1.7B', '1,048.7 MiB'],
+  ['Qwen3.5-2B', '1,416 MiB'],
+  ['MiniCPM5-2B', '1,723 MiB'],
+  ['gemma-4-E2B-it', '3,123 MiB']
+];
+const results = {
+  docs: [98, 76.5, 60, 56.5],
+  patch: [90, 40, 30, 10],
+  clean: [93, 100, 77.5, 2.8],
+  speed: [18.35, 14.40, 13.85, 11.80]
+};
+const plot = document.querySelector('#plot');
+const bars = models.map(() => {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.innerHTML = '<div class="line"><div><span></span><small></small></div><code></code></div><div aria-hidden="true" class="track"><i></i><i></i><i></i><i></i><b></b></div>';
+  document.querySelector('#bars').append(bar);
+  return bar;
+});
+function draw(metric) {
+  const cpu = metric === 'speed';
+  const max = cpu ? 20 : 100;
+  plot.setAttribute('aria-labelledby', metric);
+  bars.forEach((bar, index) => {
+    const [name, note] = (cpu ? cpuModels : models)[index];
+    const value = results[metric][index];
+    bar.querySelector('span').textContent = name;
+    bar.querySelector('small').textContent = note;
+    bar.querySelector('code').textContent = cpu ? value.toFixed(2)+' tok/s' : value.toFixed(1)+'%';
+    bar.style.setProperty('--value', value / max);
+    bar.style.setProperty('--bar', [cpu ? '#8A847A' : '#D9643A','#7A746B','#5A554E','#3F3B36'][index]);
+  });
+  plot.querySelector('.axis').replaceChildren(...[0,1,2,3,4].map(n => {
+    const tick = document.createElement('span');
+    tick.textContent = n * max / 4;
+    return tick;
+  }));
+  document.querySelector('#unit').textContent = cpu ? 'Raw decode · tok/s · Intel i7-10610U' : 'Pass rate (%) · Tesla T4';
+}
+
+document.querySelectorAll('[role=tablist]').forEach(list => {
+  const tabs = [...list.children];
+  function select(active) {
+    for (const tab of tabs) {
+      const selected = tab === active;
+      tab.tabIndex = selected ? 0 : -1;
+      tab.setAttribute('aria-selected', String(selected));
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel !== plot) panel.hidden = !selected;
     }
-  ]
-}</code></pre></div></div></section><section id="blk_faq_01" class="section"><div class="shell"><div class="section-head"><h2>Honest engineering answers</h2></div><div class="faq-list"><details><summary><span>Do I need a GPU to run Linsang?</span><span class="tabular">+</span></summary><p>No. Linsang runs natively on 64-bit Windows, Linux, and macOS CPUs. On an Intel i7-10610U laptop with no GPU, linsangd idles at 1,252 MiB RAM and runs SiteForge at 13.91 tok/s and raw LFM3 at 18.35 tok/s.</p></details><details><summary><span>Where does a 1.7B model still hit its limits?</span><span class="tabular">+</span></summary><p>A 1.7B body is built for bounded lenses with grammars, verifiers, and local MicroIndex retrieval. It is not a drop-in replacement for frontier models on open-ended world trivia without a KB pack or complex multi-file software architecture. On 4-bit CPU quantization, 1 of 15 DocVault documents drifted by 20 cents and was flagged immediately by the Rust verifier.</p></details><details><summary><span>Was any closed-LLM output used in training?</span><span class="tabular">+</span></summary><p>No. Following our Codex Astra security and provenance audit, all 669 ai_opus rows were excluded, earlier checkpoints were quarantined, and HumanPulse v2-clean plus HumanVoice v2-clean were retrained from scratch on 100% open datasets and self-generated LFM3 negatives.</p></details><details><summary><span>What are the licenses for code, weights, and lenses?</span><span class="tabular">+</span></summary><p>All Twarga AI Labs Rust crates, Studio UI, training scripts, and LoRA weights are dual-licensed MIT OR Apache-2.0. The base weights use LiquidAI LFM Open License v1.0, and the launch audit passed with 0 critical, 0 high, and 0 medium findings.</p></details></div></div></section><section id="blk_cta_01" class="section"><div class="shell"><div class="cta-band"><div><h2>Download a verified system, not a naked checkpoint</h2><p>Inspect the Rust source, locked evaluation gauntlets, technical report, and security audit on GitHub.</p></div><div class="actions" style="margin-top:0"><a class="btn btn-accent" href="https://github.com/Twarga/linsang">Explore on GitHub</a><a class="btn btn-secondary" href="https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md">Read technical report</a></div></div></div></section></main><footer id="blk_footer_01" class="footer-wrap"><div class="shell footer-row"><div><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="14" height="2.5" rx="1.25" fill="currentColor"/><rect x="6" y="10.75" width="16" height="2.5" rx="1.25" fill="var(--accent)"/><rect x="2" y="15.5" width="12" height="2.5" rx="1.25" fill="currentColor"/></svg><span>Linsang</span></div><p style="font-size:13px;margin-top:8px">Generated and DeltaLock-patched by Linsang SiteForge.lnsg (1.7B) on a no-GPU laptop CPU.</p></div><div class="footer-links"><a href="https://github.com/Twarga/linsang">GitHub</a><a href="https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md">Technical Report</a><a href="https://github.com/Twarga/linsang/blob/main/docs/SECURITY_AUDIT_V1.md">Security Audit</a><a href="https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md">Model Card</a><span>MIT OR Apache-2.0 · Twarga AI Labs</span></div></div></footer></body></html>
+    if (active.id in results) draw(active.id);
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => select(tab);
+    tab.onkeydown = event => {
+      const count = tabs.length;
+      const next = {ArrowRight:(i+1)%count, ArrowLeft:(i+count-1)%count, Home:0, End:count-1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(tabs[next]);
+      tabs[next].focus();
+    };
+  });
+  select(tabs[0]);
+});
+</script>
+</body>
+</html>

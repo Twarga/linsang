@@ -13,3 +13,6 @@ node_modules/
 .commandcode/
 dist/
 apps/studio/src-tauri/gen/
+film/out/
+*.mp4
+*.wav
