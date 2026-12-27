@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { BATCH = 512 };
+enum { BATCH = 128 };
 typedef struct llama_model ls_model;
 typedef struct llama_adapter_lora ls_lora;
 typedef struct {
@@ -16,10 +16,18 @@ int32_t ls_abi_version(void) { return 1; }
 void ls_init(void) { llama_backend_init(); }
 void ls_shutdown(void) { llama_backend_free(); }
 
+int32_t ls_supports_gpu_offload(void) {
+    return llama_supports_gpu_offload() ? 1 : 0;
+}
+
 ls_model *ls_model_load(const char *path, int32_t layers) {
     if (!path) return NULL;
     struct llama_model_params p = llama_model_default_params();
     p.n_gpu_layers = layers;
+    if (layers == 0) {
+        /* Keep mmap without duplicating ~682 MiB of Q4_K weights into CPU_REPACK heap. */
+        p.use_extra_bufts = false;
+    }
     return llama_model_load_from_file(path, p);
 }
 

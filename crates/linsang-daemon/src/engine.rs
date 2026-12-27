@@ -81,6 +81,7 @@ pub const DOCVAULT_SYSTEM: &str = "You extract documents into strict JSON ONLY (
 pub const SITEFORGE_GEN_SYSTEM: &str = "You emit a strict SiteDocument JSON object ONLY (no markdown, no prose, no duplicate keys). Top-level fields: schema_version (1), revision (0), lang (\"en\"), page_title, meta_description, theme {\"ramp\":\"warm|graphite|ink\",\"mode\":\"dark|light\",\"accent_hex\":\"#RRGGBB\",\"font_pairing\":\"technical|warm_human|editorial|bold_craft\"}, blocks [{\"id\":\"blk_...\",\"block\":{\"kind\":\"<kind>\",...}}]. Allowed block kinds: nav_quiet, hero_split, hero_editorial, metric_strip, logo_bar, feature_asymmetric, feature_grid, architecture_diagram, benchmark_table, code_showcase, workflow_steps, comparison_split, testimonial_quote, pricing_tiers, faq_accordion, cta_band, changelog_feed, footer_minimal. Include exactly 1 hero block and 1 footer_minimal block. No emojis, no exclamation marks in chrome, no hype words (supercharge, revolutionize, game-changing, unlock the power, seamless magic).";
 pub const SITEFORGE_PATCH_SYSTEM: &str = "You emit a strict DeltaLock PatchBatch JSON object ONLY (no markdown, no prose, no duplicate keys). Format: {\"base_revision\":<int>,\"ops\":[...]}. Allowed ops:\n- {\"op\":\"update\",\"target_id\":\"blk_...\",\"fields\":{...}}\n- {\"op\":\"insert_after\",\"after_id\":\"blk_...\"|null,\"node\":{\"id\":\"blk_...\",\"kind\":\"<kind>\",\"props\":{...}}}\n- {\"op\":\"remove\",\"target_id\":\"blk_...\"}\n- {\"op\":\"move\",\"target_id\":\"blk_...\",\"after_id\":\"blk_...\"|null}\n- {\"op\":\"set_meta\",\"key\":str,\"value\":any}\nUse the exact base_revision provided and never modify untouched section IDs.";
 pub const HUMANVOICE_SYSTEM: &str = "Write one natural, authentic tweet matching the prompt. Output only the tweet text with no quotes, hashtags spam, or preamble.";
+pub const ROUTE_MAX_TOKENS: usize = 48;
 
 fn defaults(id: &str) -> (&'static str, Option<Value>) {
     match id {
@@ -218,7 +219,11 @@ impl<B: ModelBackend> Engine<B> {
         b.lora_clear()?;
         b.set_embeddings(true);
         let result = (|| -> Result<Value> {
-            let ids = b.tokenize(text, true, false)?;
+            let mut ids = b.tokenize(text, true, false)?;
+            if ids.is_empty() {
+                return Err(err("empty route input"));
+            }
+            ids.truncate(ROUTE_MAX_TOKENS);
             b.decode_tokens(&ids, 0)?;
             Ok(serde_json::to_value(p.classify(b.embeddings()?)?)?)
         })();
@@ -499,6 +504,25 @@ mod tests {
         assert!(e.backend.active.is_empty());
         e.backend.embedding.clear();
         assert!(e.route("invoice").is_err());
+        assert!(!e.backend.embedding_mode);
+        assert!(e.backend.history.is_empty());
+        Ok(())
+    }
+    #[test]
+    fn route_truncates_long_input() -> Result<()> {
+        let dir = root("route-trunc");
+        let mut backend = MockBackend::new(vec![]);
+        backend.capacity = 64;
+        let mut e = Engine::new(backend, dir.clone(), &dir, autogear::detect())?;
+        let mut bytes = b"LPRB\0\0\0\x01".to_vec();
+        for n in [2, 1, 1f32.to_bits(), 7] {
+            bytes.extend(n.to_le_bytes())
+        }
+        bytes.extend([0; 6]);
+        bytes.extend(br#"["doc"]"#);
+        e.route_probe = Some(Probe::from_bytes(&bytes)?);
+        let long = "a".repeat(120);
+        assert_eq!(e.route(&long)?["label"], "doc");
         assert!(!e.backend.embedding_mode);
         assert!(e.backend.history.is_empty());
         Ok(())

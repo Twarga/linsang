@@ -132,6 +132,10 @@ fn run() -> Result<()> {
             profile.n_gpu_layers,
         )?
     };
+    if !backend.supports_gpu_offload() {
+        profile.gpu = None;
+        profile.n_gpu_layers = 0;
+    }
     let mut engine = Engine::new(
         backend,
         a.get("store", "store").into(),

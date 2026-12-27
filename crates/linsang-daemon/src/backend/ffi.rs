@@ -42,6 +42,7 @@ macro_rules! api {
 api! {
     init();
     shutdown();
+    supports_gpu_offload() -> I;
     model_load(*const c_char, I) -> Handle;
     model_free(Handle);
     ctx_new(Handle, I, I) -> Handle;
@@ -175,6 +176,7 @@ pub struct LlamaFfiBackend {
     vocab: VocabSnapshot,
     dim: usize,
     capacity: usize,
+    gpu_offload_supported: bool,
     ready: bool,
     embedding_mode: bool,
 }
@@ -207,14 +209,20 @@ impl LlamaFfiBackend {
         let name = path_str(path)?;
         let base = digest(path)?;
         // SAFETY: validated ABI, terminated path lives through load, balanced init.
-        let model = unsafe {
+        let (model, gpu_offload_supported, effective_layers) = unsafe {
             (api.init)();
-            let raw = (api.model_load)(name.as_ptr(), layers);
+            let gpu_offload_supported = (api.supports_gpu_offload)() != 0;
+            let effective_layers = if gpu_offload_supported { layers } else { 0 };
+            let raw = (api.model_load)(name.as_ptr(), effective_layers);
             if raw.is_null() {
                 (api.shutdown)();
                 return Err(err(format!("cannot load model {}", path.display())));
             }
-            Arc::new(Model { api, raw })
+            (
+                Arc::new(Model { api, raw }),
+                gpu_offload_supported,
+                effective_layers,
+            )
         };
         let (vocab, dim) = model.snapshot()?;
         let mut h = blake3::Hasher::new();
@@ -229,7 +237,7 @@ impl LlamaFfiBackend {
             state_abi_version: 1,
             base_gguf_blake3: base,
             tokenizer_blake3: *h.finalize().as_bytes(),
-            ctx_config: [capacity, threads, layers, 512, 512, 1]
+            ctx_config: [capacity, threads, effective_layers, 128, 128, 1]
                 .into_iter()
                 .flat_map(I::to_le_bytes)
                 .collect(),
@@ -256,9 +264,13 @@ impl LlamaFfiBackend {
             vocab,
             dim,
             capacity: capacity as usize,
+            gpu_offload_supported,
             ready: false,
             embedding_mode: false,
         })
+    }
+    pub fn supports_gpu_offload(&self) -> bool {
+        self.gpu_offload_supported
     }
     fn output(&mut self, embedding: bool) -> Result<&[f32]> {
         if !self.ready || embedding != self.embedding_mode {

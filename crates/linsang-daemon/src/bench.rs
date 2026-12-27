@@ -188,10 +188,15 @@ fn workload(a: &Args, e: &mut Runtime, id: &str, default: &str) -> Result<Value>
 fn bench_route(e: &mut Runtime) -> Result<Value> {
     let cases = [
         ("siteforge_gen", "Prompt: Build a clean landing page for an offline CAD app\nRequired blocks: [\"nav_quiet\",\"hero_split\",\"footer_minimal\"]\nTheme target: {\"ramp\":\"warm\",\"mode\":\"dark\"}\nReturn strict SiteDocument JSON only."),
+        ("siteforge_gen", "Create a quiet product landing page for an indie acoustic guitar workshop with pricing and FAQ."),
         ("siteforge_patch", "base_revision: 2\nstarting_live_ids: [\"blk_hero_01\",\"blk_cta_01\",\"blk_ftr_01\"]\ntarget_id: blk_hero_01\ninstruction: Shorten headline to 5 words\nReturn strict DeltaLock PatchBatch JSON only."),
+        ("siteforge_patch", "Update the hero headline to five words and remove the pricing section from my current page."),
         ("docvault", "Extract this receipt into strict JSON matching the schema:\n\nCorner Cafe :: POS RECEIPT #901\nDT 2026-11-12 (USD)\n2x Espresso  7.50\nTAX 0.86  TIP 1.00  AMT 9.36"),
+        ("docvault", "INVOICE #INV-8841\nDate: 2026-09-14\nVendor: Northwind Timber Co.\n2x Cedar Plank 18.00 = 36.00\nTax: 3.60\nTotal Due: $39.60 USD"),
+        ("humanvoice", "Spark: running small local AI models on your laptop beats paying cloud API bills"),
         ("humanvoice", "Write a short tweet about why running small local AI models on your laptop beats paying cloud API bills."),
         ("general", "Explain why TCP uses a three-way handshake in plain English."),
+        ("general", "What is the main difference between symmetric and asymmetric encryption?"),
     ];
     let mut hits = 0usize;
     let mut total_ms = 0.0f64;
