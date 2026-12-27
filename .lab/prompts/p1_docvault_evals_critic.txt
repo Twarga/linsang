@@ -1,0 +1,25 @@
+Perform a strict, adversarial, concise READ-ONLY code audit of `P1-DOCVAULT-EVALS` inside `.lab/worktrees/P1-DOCVAULT-EVALS` (do NOT edit any files):
+
+1. `linsang-docvault`:
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-docvault/src/schema.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-docvault/src/verifier.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-docvault/src/export.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-docvault/src/lib.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-docvault/tests/gauntlet_check.rs`
+
+2. `linsang-kb-pack` + locked gauntlets:
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-kb-pack/src/lib.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/crates/linsang-kb-pack/src/bin/linsang-kb-pack.rs`
+   - `.lab/worktrees/P1-DOCVAULT-EVALS/tools/generate_eval_gauntlets.py`
+
+Check specifically for:
+- Fixed-point `i128` arithmetic, rounding, overflow, and negative-value edge cases in `verifier.rs` (including credit notes).
+- Duplicate-key, ISO-8601 date, ISO-4217 currency, or CSV formula-injection bypasses.
+- `.lnsg-kb` ZeroPack + MicroIndex packing/verification/query bugs, panics, or CLI arg edge cases in `linsang-kb-pack`.
+- Rust 1.101 clippy lints (`chunks_exact` with constant, `question_mark`, unused deps).
+- Determinism and manifest SHA-256 verification in `tools/generate_eval_gauntlets.py`.
+
+Only `REJECT` on genuine bugs, panics, security flaws, or violated invariants (label minor nits separately as non-blocking). Cite exact `file:line` for every finding. End your response with these EXACT two lines:
+VERDICT_DOCVAULT: PASS
+VERDICT_KBPACK: PASS
+(Replace `PASS` with `REJECT` + concrete `file:line` blockers right above the verdict lines if either has blocking defects.)

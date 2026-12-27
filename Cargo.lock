@@ -97,6 +97,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "linsang-deltalock"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "linsang-microindex"
 version = "0.1.0"
 dependencies = [
@@ -111,6 +121,17 @@ name = "linsang-purescrape"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "linsang-siteforge"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "linsang-deltalock",
  "serde",
  "serde_json",
  "thiserror",
