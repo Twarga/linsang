@@ -355,22 +355,52 @@ impl ModelBackend for LlamaFfiBackend {
         Ok(())
     }
     fn lora_apply(&mut self, s: &[(PathBuf, f32)]) -> Result<()> {
-        let n = I::try_from(s.len()).map_err(err)?;
-        let mut handles = vec![];
-        let mut scales = vec![];
-        for (p, scale) in s {
+        for (_, scale) in s {
             if !scale.is_finite() {
                 return Err(err("invalid scale"));
             }
+        }
+        self.memory_clear();
+        // SAFETY: live context; clearing active adapters before freeing inactive ones.
+        let rc = unsafe {
+            (self.model.api.lora_apply)(self.ctx, std::ptr::null_mut(), std::ptr::null_mut(), 0)
+        };
+        if rc != 0 {
+            return Err(err("adapter detach failed"));
+        }
+        if s.is_empty() {
+            return Ok(());
+        }
+        // Free inactive adapters before loading any new one to avoid VmHWM spikes.
+        let remove_keys: Vec<PathBuf> = self
+            .adapters
+            .keys()
+            .filter(|path| !s.iter().any(|(req, _)| req == *path))
+            .cloned()
+            .collect();
+        for key in remove_keys {
+            if let Some(handle) = self.adapters.remove(&key) {
+                // SAFETY: detached above; each adapter handle is owned once.
+                unsafe { (self.model.api.lora_free)(handle) };
+            }
+        }
+        for (p, _) in s {
+            if !self.adapters.contains_key(p) {
+                self.lora_load(p)?;
+            }
+        }
+        let n = I::try_from(s.len()).map_err(err)?;
+        let mut handles = Vec::with_capacity(s.len());
+        let mut scales = Vec::with_capacity(s.len());
+        for (p, scale) in s {
             handles.push(
                 *self
                     .adapters
                     .get(p)
                     .ok_or_else(|| err("adapter not loaded"))?,
             );
-            scales.push(*scale)
+            scales.push(*scale);
         }
-        self.memory_clear();
         // SAFETY: both arrays have n entries, all adapters retained by self.
         let rc = unsafe {
             (self.model.api.lora_apply)(self.ctx, handles.as_mut_ptr(), scales.as_mut_ptr(), n)

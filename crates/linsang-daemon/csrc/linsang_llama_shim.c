@@ -10,6 +10,9 @@ typedef struct llama_adapter_lora ls_lora;
 typedef struct {
     struct llama_context *raw;
     int32_t vocab, embd, capacity;
+    int32_t last_n;
+    int32_t embeddings_on;
+    float *embd_mean;
 } ls_ctx;
 
 int32_t ls_abi_version(void) { return 1; }
@@ -63,12 +66,19 @@ ls_ctx *ls_ctx_new(ls_model *m, int32_t capacity, int32_t threads) {
     c->capacity = capacity;
     c->vocab = ls_n_vocab(m);
     c->embd = ls_n_embd(m);
+    c->embd_mean = c->embd > 0 ? calloc((size_t)c->embd, sizeof(float)) : NULL;
+    if (!c->embd_mean) {
+        llama_free(c->raw);
+        free(c);
+        return NULL;
+    }
     return c;
 }
 
 void ls_ctx_free(ls_ctx *c) {
     if (c) {
         llama_free(c->raw);
+        free(c->embd_mean);
         free(c);
     }
 }
@@ -137,10 +147,11 @@ int32_t ls_decode_tokens(ls_ctx *c, const int32_t *tokens, int32_t n, int32_t po
             b.pos[i] = pos + off + i;
             b.n_seq_id[i] = 1;
             b.seq_id[i][0] = 0;
-            b.logits[i] = off + i == n - 1;
+            b.logits[i] = c->embeddings_on ? true : (off + i == n - 1);
         }
         rc = llama_decode(c->raw, b);
         if (rc) break;
+        c->last_n = b.n_tokens;
     }
     llama_batch_free(b);
     return rc;
@@ -153,12 +164,30 @@ const float *ls_get_logits(ls_ctx *c, int32_t *n) {
 }
 
 void ls_set_embeddings(ls_ctx *c, int32_t enabled) {
-    if (c) llama_set_embeddings(c->raw, enabled != 0);
+    if (c) {
+        c->embeddings_on = enabled != 0;
+        llama_set_embeddings(c->raw, c->embeddings_on != 0);
+    }
 }
 
 const float *ls_get_embeddings(ls_ctx *c, int32_t *n) {
     if (!c || !n) return NULL;
     *n = c->embd;
+    if (c->embeddings_on && c->last_n > 0 && c->last_n <= BATCH && c->embd_mean) {
+        memset(c->embd_mean, 0, (size_t)c->embd * sizeof(float));
+        for (int32_t t = 0; t < c->last_n; ++t) {
+            const float *row = llama_get_embeddings_ith(c->raw, t);
+            if (!row) return llama_get_embeddings_ith(c->raw, -1);
+            for (int32_t j = 0; j < c->embd; ++j) {
+                c->embd_mean[j] += row[j];
+            }
+        }
+        float inv = 1.0f / (float)c->last_n;
+        for (int32_t j = 0; j < c->embd; ++j) {
+            c->embd_mean[j] *= inv;
+        }
+        return c->embd_mean;
+    }
     return llama_get_embeddings_ith(c->raw, -1);
 }
 
@@ -179,6 +208,7 @@ int32_t ls_state_restore(ls_ctx *c, const uint8_t *src, size_t len) {
 
 void ls_memory_clear(ls_ctx *c) {
     if (c) {
+        c->last_n = 0;
         llama_memory_t mem = llama_get_memory(c->raw);
         if (mem) llama_memory_clear(mem, true);
     }

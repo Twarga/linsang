@@ -156,11 +156,13 @@ impl<B: ModelBackend> Engine<B> {
         Ok(())
     }
     pub fn adapter(&mut self, id: &str, path: &Path) -> Result<()> {
+        if !path.is_file() {
+            return Err(err(format!("missing adapter {}", path.display())));
+        }
         let hash = *blake3::Hasher::new()
             .update_reader(fs::File::open(path)?)?
             .finalize()
             .as_bytes();
-        self.backend.lora_load(path)?;
         self.lenses.entry(id.into()).or_default().adapter = Some((path.into(), hash));
         Ok(())
     }
@@ -179,7 +181,9 @@ impl<B: ModelBackend> Engine<B> {
         });
         let mut lens = Lens::read(pack, self.backend.metadata().base_gguf_blake3)?;
         if let Some((path, _)) = &adapter {
-            self.backend.lora_load(path)?
+            if !path.is_file() {
+                return Err(err(format!("missing adapter {}", path.display())));
+            }
         }
         lens.adapter = adapter;
         self.lenses.insert(id.into(), lens);
