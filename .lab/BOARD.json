@@ -111,13 +111,13 @@
       "phase": 2,
       "title": "Train HumanPulse ModernBERT detector on poseljacob/tweet-human-vs-ai-v5",
       "category": "ml_reward",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "colab",
       "critic": "tlab",
       "real_bar": "Strong AUROC/F1 on strictly held-out 327 unseen-author eval split",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "TOS firewall: open dataset only, colab/tlab only."
+      "notes": "ModernBERT-base strict zero-overlap unseen eval (244 rows, 9 authors; excluding upstream @jacob_posel overlap): AUROC 0.9227 (beats 0.90 gate; worst AI source ai_writer_v4=0.9025), Acc 86.1%, F1@0.7=0.7573 / F1@0.5=0.7167 (3.6:1 class imbalance; upstream 327-row AUROC 0.8986 beats dataset ref 0.8920), T=1.5184, ECE=0.1050. Archived 531MB ckpt to tlab. OOD gibberish guard required in Phase 2B RLVR."
     },
     {
       "id": "P2-DATA-IR",

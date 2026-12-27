@@ -1,9 +1,9 @@
 {
   "colab": {
-    "balance_cu": 285.08,
-    "last_checked_iso": "2026-12-26T22:47:16.622994Z",
+    "balance_cu": 284.04,
+    "last_checked_iso": "2026-12-27T00:50:56.553138Z",
     "reserve_floor_cu": 50.0,
-    "spent_cu": 0.0
+    "spent_cu": 1.04
   },
   "commandcode": {
     "plan": "Go ($1/mo -> $10 credit)",

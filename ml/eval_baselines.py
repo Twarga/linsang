@@ -145,9 +145,10 @@ def generate_batch(
         per_item_ms = elapsed_ms / max(1, len(chunk))
         for i in range(len(chunk)):
             out_toks = gen_ids[i, prompt_len:]
-            # Trim trailing pad/eos tokens cleanly for accurate token counts.
+            # Trim trailing pad and EOS tokens cleanly for accurate token counts.
             tok_list = out_toks.tolist()
-            while tok_list and tok_list[-1] == tokenizer.pad_token_id:
+            stop_set = set(eos_token_ids) | ({tokenizer.pad_token_id} if tokenizer.pad_token_id is not None else set())
+            while tok_list and tok_list[-1] in stop_set:
                 tok_list.pop()
             text = tokenizer.decode(tok_list, skip_special_tokens=True).strip()
             results.append(
@@ -158,8 +159,67 @@ def generate_batch(
                 }
             )
         done = min(start + batch_size, len(prompts))
-        print(f"  generated {done}/{len(prompts)} (batch {elapsed_ms:.0f}ms)")
+        print(f"  generated {done}/{len(prompts)} (batch {elapsed_ms:.0f}ms)", flush=True)
     return results
+
+
+def run_sanity_gate(model, tokenizer, eos_ids: list[int]) -> int:
+    """Verify coherent greedy generation & EOS stopping before running 321 eval prompts."""
+    print(f"[sanity] running generation sanity gate (transformers={transformers.__version__})", flush=True)
+    p1 = format_chat(tokenizer, "Be concise.", "What is 2 + 2? Reply with only the number.")
+    p2 = format_chat(tokenizer, "Output JSON only.", 'Output ONLY valid JSON: {"ok": true, "sum": 4}')
+    p3 = format_chat(tokenizer, "Be concise.", "Name the capital of France in one word.")
+    p4 = format_chat(
+        tokenizer,
+        "Be concise.",
+        "Extract the total amount from: Item A $10, Item B $15, Total $25. Reply with only $25.",
+    )
+
+    def check_p2(raw: str) -> bool:
+        try:
+            s = raw.find("{")
+            e = raw.rfind("}")
+            if s < 0 or e < s:
+                return False
+            obj = json.loads(raw[s : e + 1])
+            return obj.get("ok") is True and obj.get("sum") == 4
+        except Exception:
+            return False
+
+    # Probe 1 (batch_size=1)
+    r1 = generate_batch(model, tokenizer, [p1], max_new_tokens=32, eos_token_ids=eos_ids, batch_size=1)[0]
+    p1_ok = ("4" in r1["raw_output"]) and (r1["output_tokens"] < 32)
+    print(f"[sanity] probe1 bs=1 ok={p1_ok} toks={r1['output_tokens']} raw={r1['raw_output']!r}", flush=True)
+
+    # Probe 2 (batch_size=1)
+    r2 = generate_batch(model, tokenizer, [p2], max_new_tokens=64, eos_token_ids=eos_ids, batch_size=1)[0]
+    p2_ok = check_p2(r2["raw_output"]) and (r2["output_tokens"] < 64)
+    print(f"[sanity] probe2 bs=1 ok={p2_ok} toks={r2['output_tokens']} raw={r2['raw_output']!r}", flush=True)
+
+    if not (p1_ok and p2_ok):
+        raise RuntimeError(
+            f"SANITY GATE FAILED at batch_size=1 on transformers={transformers.__version__}: "
+            f"probe1={r1!r} probe2={r2!r}"
+        )
+
+    # Probe 3 (batch_size=4, left-padded mixed prompt lengths)
+    batch_res = generate_batch(model, tokenizer, [p1, p2, p3, p4], max_new_tokens=64, eos_token_ids=eos_ids, batch_size=4)
+    checks = [
+        ("4" in batch_res[0]["raw_output"]) and (batch_res[0]["output_tokens"] < 64),
+        check_p2(batch_res[1]["raw_output"]) and (batch_res[1]["output_tokens"] < 64),
+        ("paris" in batch_res[2]["raw_output"].lower()) and (batch_res[2]["output_tokens"] < 64),
+        ("25" in batch_res[3]["raw_output"]) and (batch_res[3]["output_tokens"] < 64),
+    ]
+    for idx, (ok, res) in enumerate(zip(checks, batch_res), start=1):
+        print(f"[sanity] probe3[{idx}] bs=4 ok={ok} toks={res['output_tokens']} raw={res['raw_output']!r}", flush=True)
+    if all(checks):
+        print("[sanity] PASS: batch_size=4 left-padded coherent -> using batch_size=16", flush=True)
+        return BATCH_SIZE
+    print(
+        "[sanity] WARN: batch_size=1 passed but batch_size=4 left-padded failed -> falling back to batch_size=1",
+        flush=True,
+    )
+    return 1
 
 
 def tokenize_words(text: str) -> list[str]:
@@ -287,10 +347,11 @@ def main() -> None:
         trust_remote_code=True,
     )
     model.eval()
-    print(f"[baselines] loaded {MODEL_ID} successfully")
+    print(f"[baselines] loaded {MODEL_ID} successfully", flush=True)
+    active_bs = run_sanity_gate(model, tokenizer, eos_ids)
 
     # 1. DocVault 200
-    print("[baselines] 1/3 DocVault 200 ...")
+    print(f"[baselines] 1/3 DocVault 200 (batch_size={active_bs}) ...", flush=True)
     dv_rows = load_jsonl(EVALS_DIR / "docvault_gauntlet_200.jsonl")
     dv_prompts = [
         format_chat(
@@ -300,15 +361,16 @@ def main() -> None:
         )
         for r in dv_rows
     ]
-    dv_gens = generate_batch(model, tokenizer, dv_prompts, max_new_tokens=512, eos_token_ids=eos_ids)
+    dv_gens = generate_batch(model, tokenizer, dv_prompts, max_new_tokens=512, eos_token_ids=eos_ids, batch_size=active_bs)
     dv_out = [
         {"id": r["id"], "doc_type": r["doc_type"], **g}
         for r, g in zip(dv_rows, dv_gens)
     ]
     write_jsonl(OUT_DIR / "raw_lfm3_docvault_preds.jsonl", dv_out)
+    print(f"[baselines] DocVault sample[0] ({dv_out[0]['output_tokens']} toks): {dv_out[0]['raw_output'][:160]!r}", flush=True)
 
     # 2. SiteForge 50 (30 generate + 20 patch)
-    print("[baselines] 2/3 SiteForge 50 ...")
+    print(f"[baselines] 2/3 SiteForge 50 (batch_size={active_bs}) ...", flush=True)
     sf_rows = load_jsonl(EVALS_DIR / "siteforge_gauntlet_50.jsonl")
     sf_gen_rows = [r for r in sf_rows if r["mode"] == "generate"]
     sf_patch_rows = [r for r in sf_rows if r["mode"] == "patch"]
@@ -340,8 +402,8 @@ def main() -> None:
         )
         for r in sf_patch_rows
     ]
-    sf_gen_outs = generate_batch(model, tokenizer, sf_gen_prompts, max_new_tokens=1024, eos_token_ids=eos_ids)
-    sf_patch_outs = generate_batch(model, tokenizer, sf_patch_prompts, max_new_tokens=384, eos_token_ids=eos_ids)
+    sf_gen_outs = generate_batch(model, tokenizer, sf_gen_prompts, max_new_tokens=1024, eos_token_ids=eos_ids, batch_size=active_bs)
+    sf_patch_outs = generate_batch(model, tokenizer, sf_patch_prompts, max_new_tokens=384, eos_token_ids=eos_ids, batch_size=active_bs)
     sf_by_id = {}
     for r, g in zip(sf_gen_rows, sf_gen_outs):
         sf_by_id[r["id"]] = {"id": r["id"], "mode": "generate", **g}
@@ -349,9 +411,11 @@ def main() -> None:
         sf_by_id[r["id"]] = {"id": r["id"], "mode": "patch", **g}
     sf_out = [sf_by_id[r["id"]] for r in sf_rows]
     write_jsonl(OUT_DIR / "raw_lfm3_siteforge_preds.jsonl", sf_out)
+    print(f"[baselines] SiteForge sample[0] ({sf_out[0]['output_tokens']} toks): {sf_out[0]['raw_output'][:160]!r}", flush=True)
+    print(f"[baselines] SiteForge patch sample[0] ({sf_patch_outs[0]['output_tokens']} toks): {sf_patch_outs[0]['raw_output'][:160]!r}", flush=True)
 
     # 3. HumanVoice 71 unseen-author sparks
-    print("[baselines] 3/3 HumanVoice 71 ...")
+    print(f"[baselines] 3/3 HumanVoice 71 (batch_size={active_bs}) ...", flush=True)
     w_eval_path = hf_hub_download(VOICE_DATASET_REPO, "writer_eval_v5.jsonl", repo_type="dataset")
     w_train_path = hf_hub_download(VOICE_DATASET_REPO, "writer_train_v5.jsonl", repo_type="dataset")
     w_eval_rows = load_jsonl(w_eval_path)
@@ -365,7 +429,8 @@ def main() -> None:
         )
         for r in w_eval_rows
     ]
-    hv_gens = generate_batch(model, tokenizer, hv_prompts, max_new_tokens=128, eos_token_ids=eos_ids)
+    hv_gens = generate_batch(model, tokenizer, hv_prompts, max_new_tokens=128, eos_token_ids=eos_ids, batch_size=active_bs)
+    print(f"[baselines] HumanVoice sample[0] ({hv_gens[0]['output_tokens']} toks): {hv_gens[0]['raw_output'][:160]!r}", flush=True)
 
     # Free LFM3 VRAM before loading HumanPulse scorer.
     del model
