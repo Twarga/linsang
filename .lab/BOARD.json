@@ -72,13 +72,13 @@
       "phase": 1,
       "title": "Build DeltaLock dynamic patch engine + SiteForge 18 unslop blocks + Rust SiteVerifier",
       "category": "rust_core",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "commandcode",
       "critic": "gemini",
       "real_bar": "18 responsive blocks verified via unslop screenshot audit; 100% patch rollback/undo tests",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": ""
+      "notes": "DeltaLock (6/6) + SiteForge (18 unslop blocks, 4/4, Firefox 6-PNG visual audit + DeepSeek cross-family audit PASS)."
     },
     {
       "id": "P1-DOCVAULT-EVALS",
