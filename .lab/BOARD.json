@@ -215,13 +215,13 @@
       "phase": 5,
       "title": "Direct & render 75s cinematic launch film '1 Gigabyte.' on tlab:~/explainer-studio + SiteForge site",
       "category": "media",
-      "status": "pending",
+      "status": "in_progress",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "Script/pacing by Astra; SVGs & contact-sheet QA by Gemini; 60 FPS HD MP4 verified on tlab",
       "attempts": 0,
       "best_score": null,
-      "notes": "Website built using SiteForge.lnsg itself."
+      "notes": "Part A done: launch site (site/index.html, 26077 B, 12 blocks, rev 4, score 1.00) generated & DeltaLock-patched live by SiteForge.lnsg on tlab CPU (1252 MiB idle / 1313 MiB HWM; rev0 14.18 t/s, rev1 prefix_freeze_hit=true 19.7% TokenJump) and passed Firefox 1440/390 unslop audit. Explainer Studio pre-flight draft linsang-1gb initialized on tlab awaiting user mascot/format/voice approval."
     }
   ]
 }

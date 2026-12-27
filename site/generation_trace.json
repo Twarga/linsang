@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "generator": "Linsang SiteForge.lnsg (LiquidAI/LFM3-1.7B Q4_K_M, CPU-only)",
+  "host_profile": "tlab (Intel i7-10610U, CPU-only, 0 GPU)",
+  "daemon_version": "1.0.0",
+  "flags": [
+    "--ctx",
+    "4096",
+    "--enable-tokenjump",
+    "--enable-prefix-freeze"
+  ],
+  "packs_mounted": [
+    "docvault",
+    "humanvoice",
+    "linsang-docs",
+    "route-probe",
+    "siteforge"
+  ],
+  "idle_telemetry": {
+    "rss_mib": 1252,
+    "hwm_mib": 1313,
+    "autogear": {
+      "logical_cores": 8,
+      "threads": 4,
+      "total_mib": 31427,
+      "available_mib": 26197,
+      "avx2": true,
+      "avx512": false,
+      "neon": false,
+      "gpu": null,
+      "n_gpu_layers": 0,
+      "reasoning": false,
+      "dflash2_enabled": false
+    }
+  },
+  "revisions": [
+    {
+      "revision": 0,
+      "mode": "llm_generate_siteforge_lnsg",
+      "prompt": "Prompt: Build a landing page for Linsang v1.0 by Twarga AI Labs, a 1 GB local AI system with snap-on .lnsg lenses running offline on standard laptop CPUs. Keep chrome quiet, avoid emojis and exclamation marks, and include structured proof.\nRequired blocks: [\"nav_quiet\",\"hero_split\",\"feature_asymmetric\",\"architecture_diagram\",\"cta_band\",\"footer_minimal\"]\nTheme target: {\"accent_hex\":\"#D9643A\",\"font_pairing\":\"technical\",\"mode\":\"dark\",\"ramp\":\"warm\"}\nReturn strict SiteDocument JSON only.",
+      "wall_ms": 64739.6,
+      "score": 1.0,
+      "blocks": [
+        {
+          "id": "blk_nav_01",
+          "kind": "nav_quiet"
+        },
+        {
+          "id": "blk_hero_01",
+          "kind": "hero_split"
+        },
+        {
+          "id": "blk_asym_01",
+          "kind": "feature_asymmetric"
+        },
+        {
+          "id": "blk_arch_01",
+          "kind": "architecture_diagram"
+        },
+        {
+          "id": "blk_cta_01",
+          "kind": "cta_band"
+        },
+        {
+          "id": "blk_footer_01",
+          "kind": "footer_minimal"
+        }
+      ],
+      "last_decode": {
+        "prompt_tokens": 380,
+        "generated_tokens": 918,
+        "forced_tokens": 49,
+        "decode_calls": 905,
+        "tokenjump_pct": 5.337690631808279,
+        "ttft_ms": 6938.800491,
+        "total_ms": 64738.164205999994,
+        "tok_per_sec": 14.180198207024828,
+        "prefix_freeze_hit": false
+      },
+      "switch_ms": 6936.468397,
+      "rss_mib": 1313,
+      "hwm_mib": 1313
+    },
+    {
+      "revision": 1,
+      "mode": "llm_deltalock_site_edit",
+      "attempts": [
+        {
+          "attempt": 1,
+          "prompt": "Update blk_hero_01 eyebrow to 'Twarga AI Labs \u00b7 v1.0-clean' and headline to 'One 1 GB brain with snap-on lenses'",
+          "status": 200,
+          "wall_ms": 18106.9,
+          "error": null,
+          "last_decode": {
+            "prompt_tokens": 1035,
+            "generated_tokens": 66,
+            "forced_tokens": 13,
+            "decode_calls": 61,
+            "tokenjump_pct": 19.696969696969695,
+            "ttft_ms": 14040.791249,
+            "total_ms": 18105.19252,
+            "tok_per_sec": 3.645363059635667,
+            "prefix_freeze_hit": true
+          },
+          "switch_ms": 14038.644804,
+          "rss_mib": 1313,
+          "hwm_mib": 1313
+        }
+      ],
+      "score": 1.0,
+      "blocks": [
+        {
+          "id": "blk_nav_01",
+          "kind": "nav_quiet"
+        },
+        {
+          "id": "blk_hero_01",
+          "kind": "hero_split"
+        },
+        {
+          "id": "blk_asym_01",
+          "kind": "feature_asymmetric"
+        },
+        {
+          "id": "blk_arch_01",
+          "kind": "architecture_diagram"
+        },
+        {
+          "id": "blk_cta_01",
+          "kind": "cta_band"
+        },
+        {
+          "id": "blk_footer_01",
+          "kind": "footer_minimal"
+        }
+      ],
+      "last_decode": {
+        "prompt_tokens": 1035,
+        "generated_tokens": 66,
+        "forced_tokens": 13,
+        "decode_calls": 61,
+        "tokenjump_pct": 19.696969696969695,
+        "ttft_ms": 14040.791249,
+        "total_ms": 18105.19252,
+        "tok_per_sec": 3.645363059635667,
+        "prefix_freeze_hit": true
+      },
+      "switch_ms": 14038.644804,
+      "rss_mib": 1313,
+      "hwm_mib": 1313
+    },
+    {
+      "revision": 2,
+      "mode": "deltalock_verified_patch_prune",
+      "op_count": 3,
+      "score": 1.0
+    },
+    {
+      "revision": 3,
+      "mode": "deltalock_verified_patch_ground_truth_meta_chrome",
+      "op_count": 8,
+      "wall_ms": 1.3,
+      "score": 1.0
+    },
+    {
+      "revision": 4,
+      "mode": "deltalock_verified_patch_ground_truth_sections",
+      "op_count": 9,
+      "wall_ms": 2.1,
+      "score": 1.0
+    }
+  ],
+  "final_revision": 4,
+  "final_score": 1.0,
+  "final_block_count": 12,
+  "final_blocks": [
+    {
+      "id": "blk_nav_01",
+      "kind": "nav_quiet"
+    },
+    {
+      "id": "blk_hero_01",
+      "kind": "hero_split"
+    },
+    {
+      "id": "blk_metrics_01",
+      "kind": "metric_strip"
+    },
+    {
+      "id": "blk_system_01",
+      "kind": "feature_asymmetric"
+    },
+    {
+      "id": "blk_arch_01",
+      "kind": "architecture_diagram"
+    },
+    {
+      "id": "blk_bench_01",
+      "kind": "benchmark_table"
+    },
+    {
+      "id": "blk_lenses_01",
+      "kind": "feature_grid"
+    },
+    {
+      "id": "blk_compare_01",
+      "kind": "comparison_split"
+    },
+    {
+      "id": "blk_code_01",
+      "kind": "code_showcase"
+    },
+    {
+      "id": "blk_faq_01",
+      "kind": "faq_accordion"
+    },
+    {
+      "id": "blk_cta_01",
+      "kind": "cta_band"
+    },
+    {
+      "id": "blk_footer_01",
+      "kind": "footer_minimal"
+    }
+  ],
+  "final_telemetry": {
+    "rss_mib": 1313,
+    "hwm_mib": 1313
+  }
+}

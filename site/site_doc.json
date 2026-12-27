@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "revision": 4,
+  "lang": "en",
+  "page_title": "Linsang v1.0 \u2014 One 1 GB local AI system by Twarga AI Labs",
+  "meta_description": "One 1.05 GB brain (LiquidAI/LFM3-1.7B) with interchangeable .lnsg lenses and deterministic Rust verifiers. Runs offline on any laptop CPU.",
+  "theme": {
+    "ramp": "warm",
+    "mode": "dark",
+    "accent_hex": "#D9643A",
+    "font_pairing": "technical"
+  },
+  "blocks": [
+    {
+      "id": "blk_nav_01",
+      "block": {
+        "kind": "nav_quiet",
+        "brand": "Linsang",
+        "links": [
+          {
+            "label": "Architecture",
+            "href": "#blk_arch_01"
+          },
+          {
+            "label": "Benchmarks",
+            "href": "#blk_bench_01"
+          },
+          {
+            "label": "Lenses",
+            "href": "#blk_lenses_01"
+          },
+          {
+            "label": "FAQ",
+            "href": "#blk_faq_01"
+          }
+        ],
+        "action": {
+          "label": "GitHub",
+          "href": "https://github.com/Twarga/linsang"
+        }
+      }
+    },
+    {
+      "id": "blk_hero_01",
+      "block": {
+        "kind": "hero_split",
+        "eyebrow": "Twarga AI Labs \u00b7 v1.0-clean",
+        "headline": "One 1 GB brain with snap-on lenses",
+        "subhead": "Keep LiquidAI/LFM3-1.7B hot in 1.25 GB of laptop RAM and swap verified .lnsg cartridges in milliseconds. Pure Rust, zero cloud lock-in, 100% open training provenance.",
+        "primary_cta": {
+          "label": "Inspect benchmarks",
+          "href": "#blk_bench_01"
+        },
+        "secondary_cta": {
+          "label": "View source",
+          "href": "https://github.com/Twarga/linsang"
+        },
+        "preview_title": "linsangd v1.0 \u00b7 CPU",
+        "preview_lines": [
+          "$ linsang-pack verify siteforge",
+          "ok: 5 packs \u00b7 BLAKE3 intact",
+          "route: siteforge_gen (0.9998)",
+          "DeltaLock rev 4 \u00b7 score 1.00"
+        ],
+        "preview_metrics": [
+          {
+            "label": "Base weights",
+            "value": "1.05 GB",
+            "comparison": "LFM3-1.7B Q4_K_M"
+          },
+          {
+            "label": "Idle CPU RAM",
+            "value": "1,252 MiB",
+            "comparison": "No-GPU laptop"
+          },
+          {
+            "label": "DocVault 200",
+            "value": "98.0%",
+            "comparison": "+21.5 pp vs 12B"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blk_metrics_01",
+      "block": {
+        "kind": "metric_strip",
+        "items": [
+          {
+            "label": "DocVault 200",
+            "value": "98.0%",
+            "comparison": "vs 76.5% Gemma-4-12B"
+          },
+          {
+            "label": "SiteForge Patch",
+            "value": "90.0%",
+            "comparison": "vs 40.0% Gemma-4-12B"
+          },
+          {
+            "label": "CPU generation",
+            "value": "18.35 tok/s",
+            "comparison": "i7-10610U, 0 GPU"
+          },
+          {
+            "label": "PrefixFreeze",
+            "value": "3.21x",
+            "comparison": "6.29 s to 1.96 s TTFT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blk_system_01",
+      "block": {
+        "kind": "feature_asymmetric",
+        "title": "Built like a camera body, not a chatbot",
+        "lead": "One small base model stays resident while specialized cartridges handle narrow workflows with deterministic Rust verification.",
+        "primary": {
+          "title": "ZeroPack immutable .lnsg",
+          "body": "Single-file 64-byte aligned containers carrying explicit headers, BLAKE3 section digests, kind-specific base locks, and single-snapshot installation.",
+          "icon": "layers"
+        },
+        "supporting": [
+          {
+            "title": "DeltaLock surgical edits",
+            "body": "Rejects duplicate JSON keys, enforces optimistic revisions, and rolls back automatically whenever a section fails verification.",
+            "icon": "shield"
+          },
+          {
+            "title": "MicroIndex offline knowledge",
+            "body": "Pure-Rust BM25 retrieval delivering bounded evidence packets up to 450 tokens with p95 latency of 4.64 ms and under 2 MB RAM.",
+            "icon": "search"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blk_arch_01",
+      "block": {
+        "kind": "architecture_diagram",
+        "title": "Four layers from pack to output",
+        "subhead": "Every boundary is verified in pure Rust before anything reaches disk.",
+        "nodes": [
+          {
+            "title": "ZeroPack",
+            "meta": "01 \u00b7 store",
+            "detail": "Owned BLAKE3 packs",
+            "highlight": false
+          },
+          {
+            "title": "LFM3-1.7B",
+            "meta": "02 \u00b7 body",
+            "detail": "1.05 GB Q4_K_M CPU",
+            "highlight": true
+          },
+          {
+            "title": "route_probe",
+            "meta": "03 \u00b7 route",
+            "detail": "20 KB head, 10/10",
+            "highlight": false
+          },
+          {
+            "title": "Rust + DeltaLock",
+            "meta": "04 \u00b7 proof",
+            "detail": "Grammar + verifier",
+            "highlight": false
+          }
+        ],
+        "caption": "Experimental truth_probe (0.5268 AUROC) stays disabled; deterministic Rust checks gate output instead."
+      }
+    },
+    {
+      "id": "blk_bench_01",
+      "block": {
+        "kind": "benchmark_table",
+        "title": "Head-to-head on locked evaluation suites",
+        "subhead": "Measured on Colab Tesla T4 (14.6 GB VRAM) across locked gauntlets with zero closed-LLM training data.",
+        "columns": [
+          "True params",
+          "DocVault 200",
+          "SiteForge Patch",
+          "HumanVoice Clean",
+          "DV latency"
+        ],
+        "rows": [
+          {
+            "model": "Linsang 1.7B (v1.0-clean)",
+            "values": [
+              "1.70B",
+              "196/200 (98.0%)",
+              "18/20 (90.0%)",
+              "93.0%",
+              "1.22 s"
+            ],
+            "highlight": true
+          },
+          {
+            "model": "google/gemma-4-12B-it",
+            "values": [
+              "11.96B",
+              "153/200 (76.5%)",
+              "8/20 (40.0%)",
+              "100.0%",
+              "9.14 s"
+            ],
+            "highlight": false
+          },
+          {
+            "model": "Qwen/Qwen3-14B",
+            "values": [
+              "14.77B",
+              "120/200 (60.0%)",
+              "6/20 (30.0%)",
+              "77.5%",
+              "7.91 s"
+            ],
+            "highlight": false
+          },
+          {
+            "model": "Raw LiquidAI/LFM3-1.7B",
+            "values": [
+              "1.70B",
+              "113/200 (56.5%)",
+              "2/20 (10.0%)",
+              "2.8%",
+              "0.96 s"
+            ],
+            "highlight": false
+          }
+        ],
+        "footnote": "Rivals ran zero-shot in 4-bit NF4 without grammar constraints; SiteForge patch gave every model the full DeltaLock op schema. Inkling-2-Mini (26.39B) and Qwen4-35B-A3B (56.82B) exceeded T4 VRAM. Full JSONs in benchmarks/phase5/."
+      }
+    },
+    {
+      "id": "blk_lenses_01",
+      "block": {
+        "kind": "feature_grid",
+        "title": "Three launch lenses plus offline knowledge",
+        "subhead": "Each LoRA adapter weighs 30.74 MiB in f16 GGUF and swaps lazily inside one daemon.",
+        "items": [
+          {
+            "title": "SiteForge.lnsg",
+            "body": "Generates and surgically patches 18 WCAG-checked blocks with 94.0% SiteForge 50 pass rate. This launch page was generated and patched with it.",
+            "icon": "bolt"
+          },
+          {
+            "title": "DocVault.lnsg",
+            "body": "Extracts invoices, receipts, and contracts to exact fixed-point cents with 98.0% pass rate (100/100 invoices, 56/60 POS receipts).",
+            "icon": "file"
+          },
+          {
+            "title": "HumanVoice.lnsg",
+            "body": "Trained on 100% open zero-closed-LLM data; eliminates hashtag, emoji, and em-dash slop (93.0% clean pass, 96.2% strict53 automated win vs raw).",
+            "icon": "layers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blk_compare_01",
+      "block": {
+        "kind": "comparison_split",
+        "title": "Naked 1.7B model versus Linsang system",
+        "left_label": "Naked 1.7B chatbot",
+        "left_points": [
+          "4.0% SiteForge 50 pass rate (0/30 generate, 2/20 patch)",
+          "0/60 POS receipts extracted accurately on DocVault",
+          "2.8% clean pass on HumanVoice with 3.37 hashtags per post"
+        ],
+        "right_label": "Linsang 1.7B system",
+        "right_points": [
+          "94.0% SiteForge 50 with DeltaLock patch and undo",
+          "98.0% DocVault 200 (56/60 receipts) backed by Rust math checks",
+          "1,252 MiB idle CPU RAM on tlab with 4.64 ms offline MicroIndex KB"
+        ]
+      }
+    },
+    {
+      "id": "blk_code_01",
+      "block": {
+        "kind": "code_showcase",
+        "title": "Patch one metric without rewriting the page",
+        "body": "DeltaLock checks base_revision, rejects duplicate JSON keys, and rolls back automatically if SiteVerifier fails.",
+        "filename": "patch.json",
+        "language": "json",
+        "code": "{\n  \"base_revision\": 0,\n  \"ops\": [\n    {\n      \"op\": \"update\",\n      \"target_id\": \"blk_hero_01\",\n      \"fields\": {\n        \"headline\": \"One 1 GB brain with snap-on lenses\"\n      }\n    }\n  ]\n}"
+      }
+    },
+    {
+      "id": "blk_faq_01",
+      "block": {
+        "kind": "faq_accordion",
+        "title": "Honest engineering answers",
+        "items": [
+          {
+            "question": "Do I need a GPU to run Linsang?",
+            "answer": "No. Linsang runs natively on 64-bit Windows, Linux, and macOS CPUs. On an Intel i7-10610U laptop with no GPU, linsangd idles at 1,252 MiB RAM and runs SiteForge at 13.91 tok/s and raw LFM3 at 18.35 tok/s."
+          },
+          {
+            "question": "Where does a 1.7B model still hit its limits?",
+            "answer": "A 1.7B body is built for bounded lenses with grammars, verifiers, and local MicroIndex retrieval. It is not a drop-in replacement for frontier models on open-ended world trivia without a KB pack or complex multi-file software architecture. On 4-bit CPU quantization, 1 of 15 DocVault documents drifted by 20 cents and was flagged immediately by the Rust verifier."
+          },
+          {
+            "question": "Was any closed-LLM output used in training?",
+            "answer": "No. Following our Codex Astra security and provenance audit, all 669 ai_opus rows were excluded, earlier checkpoints were quarantined, and HumanPulse v2-clean plus HumanVoice v2-clean were retrained from scratch on 100% open datasets and self-generated LFM3 negatives."
+          },
+          {
+            "question": "What are the licenses for code, weights, and lenses?",
+            "answer": "All Twarga AI Labs Rust crates, Studio UI, training scripts, and LoRA weights are dual-licensed MIT OR Apache-2.0. The base weights use LiquidAI LFM Open License v1.0, and the launch audit passed with 0 critical, 0 high, and 0 medium findings."
+          }
+        ]
+      }
+    },
+    {
+      "id": "blk_cta_01",
+      "block": {
+        "kind": "cta_band",
+        "headline": "Download a verified system, not a naked checkpoint",
+        "body": "Inspect the Rust source, locked evaluation gauntlets, technical report, and security audit on GitHub.",
+        "primary_cta": {
+          "label": "Explore on GitHub",
+          "href": "https://github.com/Twarga/linsang"
+        },
+        "secondary_cta": {
+          "label": "Read technical report",
+          "href": "https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md"
+        }
+      }
+    },
+    {
+      "id": "blk_footer_01",
+      "block": {
+        "kind": "footer_minimal",
+        "brand": "Linsang",
+        "note": "Generated and DeltaLock-patched by Linsang SiteForge.lnsg (1.7B) on a no-GPU laptop CPU.",
+        "links": [
+          {
+            "label": "GitHub",
+            "href": "https://github.com/Twarga/linsang"
+          },
+          {
+            "label": "Technical Report",
+            "href": "https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md"
+          },
+          {
+            "label": "Security Audit",
+            "href": "https://github.com/Twarga/linsang/blob/main/docs/SECURITY_AUDIT_V1.md"
+          },
+          {
+            "label": "Model Card",
+            "href": "https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md"
+          }
+        ],
+        "copyright": "MIT OR Apache-2.0 \u00b7 Twarga AI Labs"
+      }
+    }
+  ]
+}
