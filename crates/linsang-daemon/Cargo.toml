@@ -1,0 +1,25 @@
+[package]
+name = "linsang-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "linsangd"
+path = "src/main.rs"
+
+[dependencies]
+linsang-zeropack = { path = "../linsang-zeropack" }
+linsang-deltalock = { path = "../linsang-deltalock" }
+linsang-siteforge = { path = "../linsang-siteforge" }
+linsang-docvault = { path = "../linsang-docvault" }
+linsang-microindex = { path = "../linsang-microindex" }
+linsang-purescrape = { path = "../linsang-purescrape" }
+llguidance.workspace = true
+mlua.workspace = true
+libloading.workspace = true
+half.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+blake3.workspace = true

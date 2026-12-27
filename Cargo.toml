@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/linsang-daemon",
     "crates/linsang-zeropack",
     "crates/linsang-microindex",
     "crates/linsang-purescrape",
@@ -24,3 +25,7 @@ zstd = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+llguidance = "~1.11"
+mlua = { version = "0.12", features = ["luau", "serialize"] }
+libloading = "0.8"
+half = "2"

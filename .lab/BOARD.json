@@ -150,7 +150,7 @@
       "phase": 3,
       "title": "Build linsangd daemon: llama-cpp-2 + TokenJump + PrefixFreeze + LoRA swap + AutoGear",
       "category": "rust_unsafe",
-      "status": "pending",
+      "status": "in_progress",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "100% valid schema output, <1.5 GB RSS on tlab, <2% 4-bit drift vs Colab, measured TokenJump speedup",

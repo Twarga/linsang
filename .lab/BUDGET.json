@@ -20,8 +20,7 @@
     "default_model": "gpt-6.3-astra",
     "max_calls_per_5h": 3,
     "call_timestamps_iso": [
-      "2026-12-26T22:47:29.195858Z",
-      "2026-12-26T22:58:13.103477Z"
+      "2026-12-27T15:45:51.896659Z"
     ],
     "cooling_until_iso": null
   },
