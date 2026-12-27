@@ -17,7 +17,7 @@
   "val_rows": 80,
   "val_accuracy": 1.0,
   "val_macro_f1": 1.0,
-  "val_nll_calibrated": 5.1e-05,
+  "val_nll_calibrated": 9e-06,
   "temperature": 0.5,
   "per_class_val_accuracy": {
     "siteforge_gen": 1.0,
@@ -26,6 +26,6 @@
     "humanvoice": 1.0,
     "general": 1.0
   },
-  "mean_train_emb_norm": 78.713,
-  "elapsed_seconds": 315.71
+  "mean_train_emb_norm": 50.6353,
+  "elapsed_seconds": 317.17
 }
