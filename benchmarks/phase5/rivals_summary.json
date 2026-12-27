@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "task": "P5-BENCHMARKS",
+  "project": "Twarga AI Labs — Linsang",
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "colab_cu_total_project_spent": 14.07,
+  "colab_cu_remaining": 271.01,
+  "methodology_notes": {
+    "zero_closed_llm_data": true,
+    "locked_gauntlets": [
+      "evals/docvault_gauntlet_200.jsonl",
+      "evals/siteforge_gauntlet_50.jsonl",
+      "poseljacob/tweet-human-vs-ai-v5 writer_eval_v5.jsonl (n=71, strict_unseen=53)"
+    ],
+    "param_counts_source": "Hugging Face safetensors.total (not bitsandbytes packed uint8 numel)",
+    "zero_shot_caveats": [
+      "DocVault rivals received the exact same strict JSON schema prompt as raw LFM3-1.7B without extra few-shot arithmetic examples or grammar-constrained decoding.",
+      "SiteForge generate rivals did not receive full per-block Rust struct definitions in the zero-shot prompt (expected 0/30 on unseen typed block schemas); SiteForge patch rivals received the complete DeltaLock op schema.",
+      "HumanVoice rivals were scored locally with deterministic ml/humanvoice_rubric.py + 5-gram overlap vs train; HumanPulse v2 (ModernBERT-base) was not run on Stage B rivals because torch is not installed locally."
+    ],
+    "skipped_rivals_vram": [
+      {
+        "model_id": "thinkingmachines/Inkling-2-Mini",
+        "params_b_true_hf": 26.39,
+        "reason": "Colab A100/G4/L4 unavailable (503/timeout); 26.39B exceeds T4 14.6 GB VRAM even in 4-bit NF4."
+      },
+      {
+        "model_id": "Qwen/Qwen4-35B-A3B",
+        "params_b_true_hf": 56.82,
+        "reason": "Colab A100/G4/L4 unavailable (503/timeout); 56.82B total params exceed T4 14.6 GB VRAM even in 4-bit NF4."
+      }
+    ]
+  },
+  "stage_a_tlab_cpu_speed": {
+    "host": "tlab (Intel i7-10610U, 4 physical / 8 logical cores, CPU-only)",
+    "flags": "-c 4096 -b 128 -ub 128 -t 4 -n 128 --single-turn --simple-io --reasoning off --no-repack",
+    "models": [
+      {
+        "slug": "lfm3_1.7b_q4km",
+        "hf_id": "LiquidAI/LFM3-1.7B",
+        "quantization": "Q4_K_M",
+        "disk_mib": 1048.7,
+        "median_max_rss_mib": 1185.6,
+        "median_prompt_tok_per_sec": 38.5,
+        "median_gen_tok_per_sec": 18.35
+      },
+      {
+        "slug": "qwen3.5_2b_q4km",
+        "hf_id": "Qwen/Qwen3.5-2B",
+        "quantization": "Q4_K_M",
+        "disk_mib": 1221.5,
+        "median_max_rss_mib": 1416.05,
+        "median_prompt_tok_per_sec": 41.95,
+        "median_gen_tok_per_sec": 14.4
+      },
+      {
+        "slug": "minicpm5_2b_q4km",
+        "hf_id": "openbmb/MiniCPM5-2B",
+        "quantization": "Q4_K_M",
+        "disk_mib": 1489.0,
+        "median_max_rss_mib": 1722.95,
+        "median_prompt_tok_per_sec": 35.6,
+        "median_gen_tok_per_sec": 13.85
+      },
+      {
+        "slug": "gemma4_e2b_q4km",
+        "hf_id": "google/gemma-4-E2B-it",
+        "quantization": "Q4_K_M",
+        "disk_mib": 2962.8,
+        "median_max_rss_mib": 3123.05,
+        "median_prompt_tok_per_sec": 89.2,
+        "median_gen_tok_per_sec": 11.8
+      }
+    ]
+  },
+  "gauntlet_comparison": [
+    {
+      "slug": "raw_lfm3_1.7b_fp16",
+      "label": "Raw LiquidAI/LFM3-1.7B (Baseline)",
+      "params_b_true_hf": 1.7,
+      "quantization": "fp16",
+      "hardware": "Colab Tesla T4 (14.6 GB)",
+      "docvault_200": {
+        "pass": 113,
+        "total": 200,
+        "rate": 0.565,
+        "contract_summary": "40/40",
+        "invoice": "73/100",
+        "receipt": "0/60",
+        "mean_latency_ms": 956.4,
+        "mean_output_tokens": 229.65
+      },
+      "siteforge_50": {
+        "pass": 2,
+        "total": 50,
+        "rate": 0.04,
+        "generate": "0/30",
+        "patch": "2/20",
+        "gen_mean_latency_ms": 2450.3,
+        "patch_mean_latency_ms": 1161.4
+      },
+      "humanvoice_71": {
+        "clean_pass_all71": 0.0282,
+        "spark_prefix_leak_all71": 0.3662,
+        "mean_emoji_all71": 0.8732,
+        "mean_hashtag_all71": 3.3662,
+        "mean_em_dash_all71": 1.0,
+        "mean_char_len_all71": 298.03,
+        "distinct_2_all71": 0.9003,
+        "humanpulse_v2_mean_p_human_all71": 0.019514,
+        "humanpulse_v2_mean_p_human_strict53": 0.010972
+      }
+    },
+    {
+      "slug": "qwen3_14b_nf4",
+      "label": "Qwen/Qwen3-14B (Zero-Shot)",
+      "params_b_true_hf": 14.77,
+      "quantization": "4bit_nf4",
+      "hardware": "Colab Tesla T4 (14.6 GB)",
+      "license": "apache-2.0",
+      "docvault_200": {
+        "pass": 120,
+        "total": 200,
+        "rate": 0.6,
+        "contract_summary": "40/40",
+        "invoice": "59/100",
+        "receipt": "21/60",
+        "mean_latency_ms": 7911.3,
+        "mean_output_tokens": 244.98
+      },
+      "siteforge_50": {
+        "pass": 6,
+        "total": 50,
+        "rate": 0.12,
+        "generate": "0/30",
+        "patch": "6/20",
+        "gen_mean_latency_ms": 41763.8,
+        "patch_mean_latency_ms": 4507.5
+      },
+      "humanvoice_71": {
+        "clean_pass_all71": 0.7746,
+        "clean_pass_strict53": 0.7925,
+        "spark_prefix_leak_all71": 0.1127,
+        "spark_prefix_leak_strict53": 0.1509,
+        "mean_emoji_all71": 0.0141,
+        "mean_hashtag_all71": 0.0282,
+        "mean_em_dash_all71": 0.6338,
+        "mean_char_len_all71": 179.8,
+        "distinct_2_all71": 0.9466,
+        "distinct_2_strict53": 0.9573,
+        "mean_5gram_overlap_all71": 0.000522,
+        "humanpulse_v2_note": "not_run_locally_no_torch"
+      }
+    },
+    {
+      "slug": "gemma4_12b_nf4",
+      "label": "google/gemma-4-12B-it (Zero-Shot)",
+      "params_b_true_hf": 11.96,
+      "quantization": "4bit_nf4",
+      "hardware": "Colab Tesla T4 (14.6 GB)",
+      "license": "apache-2.0",
+      "docvault_200": {
+        "pass": 153,
+        "total": 200,
+        "rate": 0.765,
+        "contract_summary": "40/40",
+        "invoice": "99/100",
+        "receipt": "14/60",
+        "mean_latency_ms": 9136.8,
+        "mean_output_tokens": 284.83
+      },
+      "siteforge_50": {
+        "pass": 8,
+        "total": 50,
+        "rate": 0.16,
+        "generate": "0/30",
+        "patch": "8/20",
+        "gen_mean_latency_ms": 43867.0,
+        "patch_mean_latency_ms": 3224.7
+      },
+      "humanvoice_71": {
+        "clean_pass_all71": 1.0,
+        "clean_pass_strict53": 1.0,
+        "spark_prefix_leak_all71": 0.0,
+        "spark_prefix_leak_strict53": 0.0,
+        "mean_emoji_all71": 0.0423,
+        "mean_hashtag_all71": 0.0,
+        "mean_em_dash_all71": 0.0282,
+        "mean_char_len_all71": 195.66,
+        "distinct_2_all71": 0.8697,
+        "distinct_2_strict53": 0.8966,
+        "mean_5gram_overlap_all71": 0.000344,
+        "humanpulse_v2_note": "not_run_locally_no_torch"
+      }
+    },
+    {
+      "slug": "linsang_1.7b_fp16",
+      "label": "Linsang 1.7B (Specialized LoRA + Verifier)",
+      "params_b_true_hf": 1.7,
+      "quantization": "fp16 (LoRA r=16, 30.74 MiB f16 GGUF each)",
+      "hardware": "Colab Tesla T4 (14.6 GB)",
+      "docvault_200": {
+        "pass": 196,
+        "total": 200,
+        "rate": 0.98,
+        "contract_summary": "40/40",
+        "invoice": "100/100",
+        "receipt": "56/60",
+        "mean_latency_ms": 1221.8,
+        "mean_output_tokens": 187.29
+      },
+      "siteforge_50": {
+        "pass": 47,
+        "total": 50,
+        "rate": 0.94,
+        "generate": "29/30",
+        "patch": "18/20",
+        "gen_mean_latency_ms": 8744.6,
+        "patch_mean_latency_ms": 1106.4
+      },
+      "humanvoice_71": {
+        "clean_pass_all71": 0.9859,
+        "clean_pass_strict53": 0.9811,
+        "spark_prefix_leak_all71": 0.0,
+        "spark_prefix_leak_strict53": 0.0,
+        "mean_emoji_all71": 0.0,
+        "mean_hashtag_all71": 0.0,
+        "mean_em_dash_all71": 0.0,
+        "mean_char_len_all71": 121.55,
+        "distinct_2_all71": 0.8698,
+        "distinct_2_strict53": 0.887,
+        "mean_5gram_overlap_all71": 0.002265,
+        "mean_5gram_overlap_strict53": 0.0,
+        "humanpulse_v2_mean_p_human_all71": 0.431719,
+        "humanpulse_v2_mean_p_human_strict53": 0.429064,
+        "humanpulse_v2_win_rate_vs_raw_all71": 0.985915,
+        "humanpulse_v2_win_rate_vs_raw_strict53": 1.0
+      }
+    },
+    {
+      "slug": "linsang_1.7b_q4km_tlab_cpu",
+      "label": "Linsang 1.7B Live Daemon (tlab CPU-Only)",
+      "params_b_true_hf": 1.7,
+      "quantization": "Q4_K_M + f16 LoRA + llguidance + TokenJump + PrefixFreeze + DeltaLock",
+      "hardware": "tlab (Intel i7-10610U, CPU-only, 1,433 MiB peak RSS / 1,345 MiB idle)",
+      "route_probe_unseen_10": {
+        "pass": 10,
+        "total": 10,
+        "rate": 1.0,
+        "mean_latency_ms": 754.5,
+        "min_confidence": 0.9763
+      },
+      "docvault_subset_15": {
+        "pass": 14,
+        "total": 15,
+        "rate": 0.9333,
+        "prefix_freeze_cold_ms": 9962.5,
+        "prefix_freeze_warm_ms": 3933.7,
+        "prefix_freeze_speedup": 2.53,
+        "tokenjump_forced_pct_range": [
+          21.2,
+          31.1
+        ],
+        "tokenjump_speedup": 1.0486,
+        "note": "1/15 failure: dv_rec_002 line_math_mismatch (7966 vs 7986 cents), caught immediately by Rust verifier."
+      },
+      "siteforge_subset_6": {
+        "pass": 6,
+        "total": 6,
+        "rate": 1.0,
+        "deltalock_patch_undo_ok": true,
+        "prefix_freeze_cold_ms": 6287.2,
+        "prefix_freeze_warm_ms": 1956.5,
+        "prefix_freeze_speedup": 3.21,
+        "tokenjump_forced_pct_range": [
+          5.4,
+          6.5
+        ],
+        "tokenjump_speedup": 1.0004
+      },
+      "humanvoice_smoke_3": {
+        "clean": 3,
+        "total": 3
+      },
+      "microindex_kb": {
+        "p95_us": 4637.8,
+        "max_token_count": 225,
+        "budget_tokens": 450
+      },
+      "luau_sandbox": {
+        "transform_ok": true,
+        "infinite_loop_aborted": true,
+        "memory_bomb_aborted": true
+      }
+    }
+  ],
+  "probe_heads_phase2": {
+    "route_probe_fp16_val_acc": 1.0,
+    "route_probe_gguf_val_acc": 1.0,
+    "route_probe_gguf_val_nll": 9e-06,
+    "truth_probe_val_acc": 0.55625,
+    "truth_probe_val_auroc": 0.526797,
+    "truth_probe_status": "disabled_near_random"
+  }
+}

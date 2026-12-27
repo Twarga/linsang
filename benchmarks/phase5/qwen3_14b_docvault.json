@@ -1,0 +1,94 @@
+{
+  "suite": "docvault_gauntlet_200",
+  "gauntlet_path": "evals/docvault_gauntlet_200.jsonl",
+  "preds_path": "qwen3_14b_docvault_preds.jsonl",
+  "overall": {
+    "count": 200,
+    "missing_count": 0,
+    "parse_valid_count": 200,
+    "parse_valid_rate": 1.0,
+    "duplicate_key_errors": 0,
+    "verifier_pass_count": 120,
+    "verifier_pass_rate": 0.6,
+    "math_consistent_count": 120,
+    "math_consistent_rate": 0.6,
+    "exact_type_match_count": 200,
+    "exact_type_match_rate": 1.0,
+    "mean_field_accuracy": 0.9351948085427284,
+    "mean_line_item_f1": 0.6458333340287209,
+    "mean_composite_score": 0.7691709938645362,
+    "mean_latency_ms": 7911.338799999994,
+    "mean_output_tokens": 244.975,
+    "error_codes": {
+      "line_math_mismatch": 114,
+      "subtotal_mismatch": 13,
+      "total_mismatch": 38
+    }
+  },
+  "by_doc_type": {
+    "contract_summary": {
+      "count": 40,
+      "missing_count": 0,
+      "parse_valid_count": 40,
+      "parse_valid_rate": 1.0,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 40,
+      "verifier_pass_rate": 1.0,
+      "math_consistent_count": 40,
+      "math_consistent_rate": 1.0,
+      "exact_type_match_count": 40,
+      "exact_type_match_rate": 1.0,
+      "mean_field_accuracy": 0.9607142880558968,
+      "mean_line_item_f1": 1.0,
+      "mean_composite_score": 0.9823214173316955,
+      "mean_latency_ms": 4265.056000000001,
+      "mean_output_tokens": 151.2,
+      "error_codes": {}
+    },
+    "invoice": {
+      "count": 100,
+      "missing_count": 0,
+      "parse_valid_count": 100,
+      "parse_valid_rate": 1.0,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 59,
+      "verifier_pass_rate": 0.59,
+      "math_consistent_count": 59,
+      "math_consistent_rate": 0.59,
+      "exact_type_match_count": 100,
+      "exact_type_match_rate": 1.0,
+      "mean_field_accuracy": 0.9018181866407394,
+      "mean_line_item_f1": 0.5966666668653489,
+      "mean_composite_score": 0.7329848504066467,
+      "mean_latency_ms": 9619.277199999997,
+      "mean_output_tokens": 294.17,
+      "error_codes": {
+        "line_math_mismatch": 102,
+        "subtotal_mismatch": 13,
+        "total_mismatch": 2
+      }
+    },
+    "receipt": {
+      "count": 60,
+      "missing_count": 0,
+      "parse_valid_count": 60,
+      "parse_valid_rate": 1.0,
+      "duplicate_key_errors": 0,
+      "verifier_pass_count": 21,
+      "verifier_pass_rate": 0.35,
+      "math_consistent_count": 21,
+      "math_consistent_rate": 0.35,
+      "exact_type_match_count": 60,
+      "exact_type_match_rate": 1.0,
+      "mean_field_accuracy": 0.9738095253705978,
+      "mean_line_item_f1": 0.4916666686534882,
+      "mean_composite_score": 0.6873809506495794,
+      "mean_latency_ms": 7495.630000000006,
+      "mean_output_tokens": 225.5,
+      "error_codes": {
+        "line_math_mismatch": 12,
+        "total_mismatch": 36
+      }
+    }
+  }
+}

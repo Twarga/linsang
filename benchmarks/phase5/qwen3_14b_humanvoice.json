@@ -1,0 +1,44 @@
+{
+  "suite": "humanvoice_rival_rubric_v5",
+  "slug": "qwen3_14b",
+  "model_id": "Qwen/Qwen3-14B",
+  "params_b_true_hf": 14.77,
+  "quantization": "4bit_nf4",
+  "scorer": "humanvoice_rubric_deterministic_plus_5gram (torch unavailable locally; HumanPulse v2 not run on rivals)",
+  "n_eval": 71,
+  "strict_unseen_n": 53,
+  "all_71": {
+    "n_tweets": 71,
+    "clean_pass_rate": 0.7746,
+    "spark_prefix_leak_rate": 0.1127,
+    "mean_emoji_count": 0.0141,
+    "mean_hashtag_count": 0.0282,
+    "pct_with_hashtag_spam_ge2": 0.0141,
+    "mean_em_dash_count": 0.6338,
+    "mean_exclamation_count": 0.1268,
+    "mean_char_len": 179.8,
+    "distinct_2": 0.9466,
+    "train_5gram_overlap": {
+      "mean_5gram_overlap_ratio": 0.000522,
+      "max_5gram_overlap_ratio": 0.037037,
+      "tweets_with_any_5gram_hit": 1
+    }
+  },
+  "strict_53": {
+    "n_tweets": 53,
+    "clean_pass_rate": 0.7925,
+    "spark_prefix_leak_rate": 0.1509,
+    "mean_emoji_count": 0.0,
+    "mean_hashtag_count": 0.0,
+    "pct_with_hashtag_spam_ge2": 0.0,
+    "mean_em_dash_count": 0.6792,
+    "mean_exclamation_count": 0.0943,
+    "mean_char_len": 171.02,
+    "distinct_2": 0.9573,
+    "train_5gram_overlap": {
+      "mean_5gram_overlap_ratio": 0.000699,
+      "max_5gram_overlap_ratio": 0.037037,
+      "tweets_with_any_5gram_hit": 1
+    }
+  }
+}

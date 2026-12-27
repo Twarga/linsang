@@ -189,13 +189,13 @@
       "phase": 5,
       "title": "Run head-to-head benchmarks: Linsang 1.7B vs Raw LFM3, 12B, Qwen4-35B, Inkling 2 Mini",
       "category": "ml_train",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "colab",
       "critic": "tlab",
       "real_bar": "Reproducible benchmark tables + honest TECHNICAL_REPORT.md with exact CU/RAM/latency data",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "Short A100 burst on Colab + real CPU numbers on tlab."
+      "notes": "Stage A tlab CPU (LFM3 18.35 tok/s, 1186 MiB RSS vs Qwen3.5-2B/MiniCPM5-2B/gemma-4-E2B) + Stage B T4 NF4 (DocVault 200: Linsang 1.7B 98.0% vs gemma-4-12B 76.5% vs Qwen3-14B 60.0%; SiteForge 50: 94.0% vs 16.0% vs 12.0%, patch 90% vs 40% vs 30%; HumanVoice 71 clean_pass: gemma-4-12B 100%, Linsang 98.6%, Qwen3-14B 77.5%, raw 2.8%; 14.07 CU total). Wrote rivals_summary.json, TECHNICAL_REPORT.md, README.md, HF_MODEL_CARD.md with honest limitations. All Rust/Studio/Python/gauntlet checks & privacy grep clean."
     },
     {
       "id": "P5-RELEASE-AUDIT",
