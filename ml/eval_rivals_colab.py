@@ -245,8 +245,10 @@ def gen_batch(model, tok, prompts: list[str], max_new: int, eos_ids: list[int], 
                     }
                 )
             idx += len(chunk)
-            if idx == len(chunk) or idx % 32 == 0 or idx == len(prompts):
-                print(f"  [gen] {idx}/{len(prompts)} (bs={cur_bs}) sample_toks={results[-1]['output_tokens']}", flush=True)
+            print(
+                f"  [gen] {idx}/{len(prompts)} (bs={cur_bs}) batch_ms={ms:.0f} sample_toks={results[-1]['output_tokens']}",
+                flush=True,
+            )
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             if cur_bs <= 1:
@@ -257,22 +259,31 @@ def gen_batch(model, tok, prompts: list[str], max_new: int, eos_ids: list[int], 
 
 
 def choose_rivals(vram_gb: float) -> list[tuple[str, str, float, bool]]:
-    # Group 1: 12B dense
+    # Group 1: 12B dense (11.96B params; 4-bit fits T4 14.6 GB)
     rivals: list[tuple[str, str, float, bool]] = [
         ("gemma4_12b", "google/gemma-4-12B-it", 12.0, vram_gb < 34.0)
     ]
-    # Group 2: Inkling 2 Mini (skipped cleanly if custom arch unsupported)
-    rivals.append(("inkling2_mini", "thinkingmachines/Inkling-2-Mini", 0.0, vram_gb < 22.0))
-    # Group 3: Qwen4-35B-A3B -> Qwen3-30B-A3B -> Qwen3-14B
+    # Group 2: Inkling 2 Mini (26.39B params; needs >= 21 GB VRAM even in 4-bit)
+    if vram_gb >= 21.0:
+        rivals.append(("inkling2_mini", "thinkingmachines/Inkling-2-Mini", 26.4, vram_gb < 60.0))
+    # Group 3: Qwen4-35B-A3B (56.82B total params; 4-bit only on >= 36 GB VRAM) -> Qwen3-14B (14.77B)
     if vram_gb >= 72.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
-        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 35.0, False))
-    elif vram_gb >= 22.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
-        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 35.0, True))
-    elif vram_gb >= 22.0 and hasattr(transformers, "Qwen3MoeForCausalLM"):
-        rivals.append(("qwen3_30b_a3b", "Qwen/Qwen3-30B-A3B", 30.0, True))
+        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 56.8, True))
+    elif vram_gb >= 36.0 and hasattr(transformers, "Qwen4MoeForConditionalGeneration"):
+        rivals.append(("qwen4_35b_a3b", "Qwen/Qwen4-35B-A3B", 56.8, True))
     else:
-        rivals.append(("qwen3_14b", "Qwen/Qwen3-14B", 14.0, True))
+        rivals.append(("qwen3_14b", "Qwen/Qwen3-14B", 14.8, vram_gb < 34.0))
     return rivals
+
+
+def load_complete_jsonl(path: Path, expected_n: int) -> list[dict] | None:
+    if not path.exists():
+        return None
+    try:
+        rows = load_jsonl(path)
+    except Exception:
+        return None
+    return rows if len(rows) == expected_n else None
 
 
 def eval_one(
@@ -287,6 +298,20 @@ def eval_one(
     bs: int,
 ) -> dict:
     t0 = time.time()
+    dv_rows = load_jsonl(evals_dir / "docvault_gauntlet_200.jsonl")
+    sf_rows = load_jsonl(evals_dir / "siteforge_gauntlet_50.jsonl")
+    dv_path = out_dir / f"{slug}_docvault_preds.jsonl"
+    sf_path = out_dir / f"{slug}_siteforge_preds.jsonl"
+    hv_path = out_dir / f"{slug}_humanvoice_preds.jsonl"
+    meta_path = out_dir / f"{slug}_meta.json"
+
+    dv_done = load_complete_jsonl(dv_path, len(dv_rows))
+    sf_done = load_complete_jsonl(sf_path, len(sf_rows))
+    hv_done = load_complete_jsonl(hv_path, len(hv_rows))
+    if dv_done is not None and sf_done is not None and hv_done is not None and meta_path.exists():
+        print(f"\n=== RIVAL {slug}: ALL 3 SUITES + META ALREADY COMPLETE, SKIPPING ===", flush=True)
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+
     print(f"\n=== RIVAL {slug}: {repo_id} (4bit={use_4bit}) ===", flush=True)
     model, tok, load_mode = load_model_and_tok(repo_id, dtype, use_4bit)
     try:
@@ -320,57 +345,65 @@ def eval_one(
             raise RuntimeError("sanity probe produced empty outputs")
 
         # 1. DocVault 200
-        dv_rows = load_jsonl(evals_dir / "docvault_gauntlet_200.jsonl")
-        dv_prompts = [
-            format_chat(tok, DOCVAULT_SYSTEM, f"Extract this {r['doc_type']} into strict JSON matching the schema:\n\n{r['raw_text']}")
-            for r in dv_rows
-        ]
-        print(f"[rival] {slug} DocVault 200 ...", flush=True)
-        dv_gens = gen_batch(model, tok, dv_prompts, max_new=512, eos_ids=eos_ids, bs=bs)
-        print(f"[rival] {slug} DocVault[0] ({dv_gens[0]['output_tokens']} toks): {dv_gens[0]['raw_output'][:160]!r}", flush=True)
-        write_jsonl(
-            out_dir / f"{slug}_docvault_preds.jsonl",
-            [{"id": r["id"], "doc_type": r["doc_type"], **g} for r, g in zip(dv_rows, dv_gens)],
-        )
+        if dv_done is not None:
+            print(f"[rival] {slug} DocVault {len(dv_rows)}: RESUMED from existing file", flush=True)
+        else:
+            dv_prompts = [
+                format_chat(tok, DOCVAULT_SYSTEM, f"Extract this {r['doc_type']} into strict JSON matching the schema:\n\n{r['raw_text']}")
+                for r in dv_rows
+            ]
+            print(f"[rival] {slug} DocVault {len(dv_rows)} ...", flush=True)
+            dv_gens = gen_batch(model, tok, dv_prompts, max_new=512, eos_ids=eos_ids, bs=bs)
+            print(f"[rival] {slug} DocVault[0] ({dv_gens[0]['output_tokens']} toks): {dv_gens[0]['raw_output'][:160]!r}", flush=True)
+            write_jsonl(
+                dv_path,
+                [{"id": r["id"], "doc_type": r["doc_type"], **g} for r, g in zip(dv_rows, dv_gens)],
+            )
 
         # 2. SiteForge 50
-        sf_rows = load_jsonl(evals_dir / "siteforge_gauntlet_50.jsonl")
-        sf_gen = [r for r in sf_rows if r["mode"] == "generate"]
-        sf_pat = [r for r in sf_rows if r["mode"] == "patch"]
-        sf_gen_p = [
-            format_chat(
-                tok,
-                SITEFORGE_GEN_SYSTEM,
-                f"Prompt: {r['prompt']}\nRequired blocks: {json.dumps(r['required_blocks'])}\nTheme target: {json.dumps(r['theme_target'])}\nReturn strict SiteDocument JSON only.",
+        if sf_done is not None:
+            print(f"[rival] {slug} SiteForge {len(sf_rows)}: RESUMED from existing file", flush=True)
+        else:
+            sf_gen = [r for r in sf_rows if r["mode"] == "generate"]
+            sf_pat = [r for r in sf_rows if r["mode"] == "patch"]
+            sf_gen_p = [
+                format_chat(
+                    tok,
+                    SITEFORGE_GEN_SYSTEM,
+                    f"Prompt: {r['prompt']}\nRequired blocks: {json.dumps(r['required_blocks'])}\nTheme target: {json.dumps(r['theme_target'])}\nReturn strict SiteDocument JSON only.",
+                )
+                for r in sf_gen
+            ]
+            sf_pat_p = [
+                format_chat(
+                    tok,
+                    SITEFORGE_PATCH_SYSTEM,
+                    f"base_revision: {r['base_revision']}\nstarting_live_ids: {json.dumps(r['starting_live_ids'])}\ntarget_id: {r['target_id']}\ninstruction: {r['instruction']}\nReturn strict DeltaLock PatchBatch JSON only.",
+                )
+                for r in sf_pat
+            ]
+            print(f"[rival] {slug} SiteForge {len(sf_gen)} gen + {len(sf_pat)} patch ...", flush=True)
+            sf_gen_o = gen_batch(model, tok, sf_gen_p, max_new=1408, eos_ids=eos_ids, bs=max(1, bs // 2))
+            sf_pat_o = gen_batch(model, tok, sf_pat_p, max_new=384, eos_ids=eos_ids, bs=bs)
+            write_jsonl(
+                sf_path,
+                [{"id": r["id"], "mode": "generate", **g} for r, g in zip(sf_gen, sf_gen_o)]
+                + [{"id": r["id"], "mode": "patch", **g} for r, g in zip(sf_pat, sf_pat_o)],
             )
-            for r in sf_gen
-        ]
-        sf_pat_p = [
-            format_chat(
-                tok,
-                SITEFORGE_PATCH_SYSTEM,
-                f"base_revision: {r['base_revision']}\nstarting_live_ids: {json.dumps(r['starting_live_ids'])}\ntarget_id: {r['target_id']}\ninstruction: {r['instruction']}\nReturn strict DeltaLock PatchBatch JSON only.",
-            )
-            for r in sf_pat
-        ]
-        print(f"[rival] {slug} SiteForge 30 gen + 20 patch ...", flush=True)
-        sf_gen_o = gen_batch(model, tok, sf_gen_p, max_new=1408, eos_ids=eos_ids, bs=max(1, bs // 2))
-        sf_pat_o = gen_batch(model, tok, sf_pat_p, max_new=384, eos_ids=eos_ids, bs=bs)
-        write_jsonl(
-            out_dir / f"{slug}_siteforge_preds.jsonl",
-            [{"id": r["id"], "mode": "generate", **g} for r, g in zip(sf_gen, sf_gen_o)]
-            + [{"id": r["id"], "mode": "patch", **g} for r, g in zip(sf_pat, sf_pat_o)],
-        )
 
         # 3. HumanVoice 71
-        hv_prompts = [
-            format_chat(tok, HUMANVOICE_SYSTEM, r.get("prompt") or f"Write a short tweet about: {r.get('spark', '')}")
-            for r in hv_rows
-        ]
-        print(f"[rival] {slug} HumanVoice {len(hv_rows)} ...", flush=True)
-        hv_gens = gen_batch(model, tok, hv_prompts, max_new=128, eos_ids=eos_ids, bs=bs)
-        hv_preds = [{"id": r["id"], "author": r.get("author"), **g} for r, g in zip(hv_rows, hv_gens)]
-        write_jsonl(out_dir / f"{slug}_humanvoice_preds.jsonl", hv_preds)
+        if hv_done is not None:
+            print(f"[rival] {slug} HumanVoice {len(hv_rows)}: RESUMED from existing file", flush=True)
+            hv_preds = hv_done
+        else:
+            hv_prompts = [
+                format_chat(tok, HUMANVOICE_SYSTEM, r.get("prompt") or f"Write a short tweet about: {r.get('spark', '')}")
+                for r in hv_rows
+            ]
+            print(f"[rival] {slug} HumanVoice {len(hv_rows)} ...", flush=True)
+            hv_gens = gen_batch(model, tok, hv_prompts, max_new=128, eos_ids=eos_ids, bs=bs)
+            hv_preds = [{"id": r["id"], "author": r.get("author"), **g} for r, g in zip(hv_rows, hv_gens)]
+            write_jsonl(hv_path, hv_preds)
 
         # Quick rubric summary right away
         rubric_summary = hv_rubric.summarize_corpus([p["raw_output"] for p in hv_preds])
@@ -386,10 +419,13 @@ def eval_one(
             "dtype": str(dtype),
             "transformers_version": transformers.__version__,
             "eos_ids": eos_ids,
+            "docvault_resumed": dv_done is not None,
+            "siteforge_resumed": sf_done is not None,
+            "humanvoice_resumed": hv_done is not None,
             "humanvoice_clean_pass_rate": round(clean_rate, 4),
             "elapsed_seconds": round(time.time() - t0, 2),
         }
-        (out_dir / f"{slug}_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
         print(f"[rival] {slug} DONE in {meta['elapsed_seconds']}s params={meta['params_b']}B hv_clean={clean_rate:.3f}", flush=True)
         return meta
     finally:
@@ -426,6 +462,7 @@ def main() -> None:
         "dtype": str(dtype),
         "rivals": [],
     }
+    index_path = args.out_dir / "rivals_run_index.json"
     qwen_done = False
     for slug, repo_id, pb, use_4bit in rivals:
         try:
@@ -443,7 +480,7 @@ def main() -> None:
                     meta = eval_one(
                         "qwen3_14b",
                         "Qwen/Qwen3-14B",
-                        14.0,
+                        14.8,
                         vram_gb < 36.0,
                         args.evals_dir,
                         hv_rows,
@@ -461,7 +498,7 @@ def main() -> None:
                     meta = eval_one(
                         "qwen3.5_9b",
                         "Qwen/Qwen3.5-9B",
-                        9.0,
+                        9.7,
                         vram_gb < 24.0,
                         args.evals_dir,
                         hv_rows,
@@ -473,8 +510,8 @@ def main() -> None:
                     qwen_done = True
                 except Exception as exc3:
                     summary["rivals"].append({"slug": "qwen3.5_9b", "model_id": "Qwen/Qwen3.5-9B", "status": "failed", "error": f"{type(exc3).__name__}: {str(exc3)[:300]}"})
+        index_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
-    (args.out_dir / "rivals_run_index.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     ok_count = sum(1 for r in summary["rivals"] if r.get("status") == "ok")
     print(f"[p5] ALL DONE: {ok_count} rivals succeeded", flush=True)
     if ok_count == 0:
