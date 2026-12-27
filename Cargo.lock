@@ -107,6 +107,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "linsang-docvault"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "linsang-deltalock",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "linsang-kb-pack"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "linsang-microindex",
+ "linsang-zeropack",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "linsang-microindex"
 version = "0.1.0"
 dependencies = [
