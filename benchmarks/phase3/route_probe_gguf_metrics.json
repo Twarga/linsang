@@ -1,0 +1,31 @@
+{
+  "task": "P3-ROUTE-PROBE-GGUF",
+  "model_family": "LFM3-1.7B-Q4_K_M.gguf",
+  "route_max_tokens": 48,
+  "solver": "numpy_adam",
+  "best_c": 1.0,
+  "hidden_dim": 2048,
+  "bytes": 20587,
+  "labels": [
+    "siteforge_gen",
+    "siteforge_patch",
+    "docvault",
+    "humanvoice",
+    "general"
+  ],
+  "train_rows": 320,
+  "val_rows": 80,
+  "val_accuracy": 1.0,
+  "val_macro_f1": 1.0,
+  "val_nll_calibrated": 5.1e-05,
+  "temperature": 0.5,
+  "per_class_val_accuracy": {
+    "siteforge_gen": 1.0,
+    "siteforge_patch": 1.0,
+    "docvault": 1.0,
+    "humanvoice": 1.0,
+    "general": 1.0
+  },
+  "mean_train_emb_norm": 78.713,
+  "elapsed_seconds": 315.71
+}
