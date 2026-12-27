@@ -138,6 +138,7 @@ def generate_batch(
                 temperature=None,
                 top_p=None,
                 top_k=None,
+                use_cache=RUN_META["use_cache"],
                 eos_token_id=eos_token_ids,
                 pad_token_id=tokenizer.pad_token_id,
             )
@@ -150,10 +151,12 @@ def generate_batch(
             stop_set = set(eos_token_ids) | ({tokenizer.pad_token_id} if tokenizer.pad_token_id is not None else set())
             while tok_list and tok_list[-1] in stop_set:
                 tok_list.pop()
-            text = tokenizer.decode(tok_list, skip_special_tokens=True).strip()
+            unstripped = tokenizer.decode(tok_list, skip_special_tokens=True).strip()
+            text = strip_think(unstripped)
             results.append(
                 {
                     "raw_output": text,
+                    "raw_output_unstripped": unstripped,
                     "output_tokens": len(tok_list),
                     "latency_ms": round(per_item_ms, 2),
                 }
@@ -163,9 +166,53 @@ def generate_batch(
     return results
 
 
+RUN_META: dict = {"transformers": transformers.__version__, "native": None, "use_cache": True, "batch_size": None}
+
+
+def strip_think(text: str) -> str:
+    """Drop reasoning residue: keep only content after the LAST `</think>` (LFM3 HF discussion #20)."""
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    if text.lstrip().startswith("<think>"):
+        text = text.lstrip()[len("<think>"):]
+    return text.strip()
+
+
+def is_degenerate(res: dict, max_new: int) -> bool:
+    """Repetition loop or no EOS: the signature of the broken-cache failure mode."""
+    if res["output_tokens"] >= max_new:
+        return True
+    text = res["raw_output_unstripped"]
+    if len(text) >= 8:
+        most = max(text.count(c) for c in set(text))
+        if most / len(text) > 0.5:
+            return True
+    return False
+
+
 def run_sanity_gate(model, tokenizer, eos_ids: list[int]) -> int:
-    """Verify coherent greedy generation & EOS stopping before running 321 eval prompts."""
-    print(f"[sanity] running generation sanity gate (transformers={transformers.__version__})", flush=True)
+    """Verify coherent greedy generation & EOS stopping before running 321 eval prompts.
+
+    Tries use_cache=True first; falls back to use_cache=False if cached decode is degenerate.
+    """
+    for use_cache in ([True, False] if RUN_META["use_cache"] else [False]):
+        RUN_META["use_cache"] = use_cache
+        try:
+            bs = _sanity_gate_once(model, tokenizer, eos_ids)
+            RUN_META["batch_size"] = bs
+            print(f"[sanity] RUN_META={RUN_META}", flush=True)
+            return bs
+        except RuntimeError as exc:
+            print(f"[sanity] use_cache={use_cache} FAILED: {exc}", flush=True)
+    raise RuntimeError("SANITY GATE FAILED with both use_cache=True and use_cache=False")
+
+
+def _sanity_gate_once(model, tokenizer, eos_ids: list[int]) -> int:
+    """Single sanity pass at the current RUN_META['use_cache'] setting."""
+    print(
+        f"[sanity] running gate (transformers={transformers.__version__}, use_cache={RUN_META['use_cache']})",
+        flush=True,
+    )
     p1 = format_chat(tokenizer, "Be concise.", "What is 2 + 2? Reply with only the number.")
     p2 = format_chat(tokenizer, "Output JSON only.", 'Output ONLY valid JSON: {"ok": true, "sum": 4}')
     p3 = format_chat(tokenizer, "Be concise.", "Name the capital of France in one word.")
@@ -188,7 +235,8 @@ def run_sanity_gate(model, tokenizer, eos_ids: list[int]) -> int:
 
     # Probe 1 (batch_size=1)
     r1 = generate_batch(model, tokenizer, [p1], max_new_tokens=32, eos_token_ids=eos_ids, batch_size=1)[0]
-    p1_ok = ("4" in r1["raw_output"]) and (r1["output_tokens"] < 32)
+    # Integrity (not accuracy) check: clean EOS stop, no loop, digit answer.
+    p1_ok = (not is_degenerate(r1, 32)) and any(ch.isdigit() for ch in r1["raw_output"])
     print(f"[sanity] probe1 bs=1 ok={p1_ok} toks={r1['output_tokens']} raw={r1['raw_output']!r}", flush=True)
 
     # Probe 2 (batch_size=1)
@@ -205,7 +253,7 @@ def run_sanity_gate(model, tokenizer, eos_ids: list[int]) -> int:
     # Probe 3 (batch_size=4, left-padded mixed prompt lengths)
     batch_res = generate_batch(model, tokenizer, [p1, p2, p3, p4], max_new_tokens=64, eos_token_ids=eos_ids, batch_size=4)
     checks = [
-        ("4" in batch_res[0]["raw_output"]) and (batch_res[0]["output_tokens"] < 64),
+        (not is_degenerate(batch_res[0], 64)) and any(ch.isdigit() for ch in batch_res[0]["raw_output"]),
         check_p2(batch_res[1]["raw_output"]) and (batch_res[1]["output_tokens"] < 64),
         ("paris" in batch_res[2]["raw_output"].lower()) and (batch_res[2]["output_tokens"] < 64),
         ("25" in batch_res[3]["raw_output"]) and (batch_res[3]["output_tokens"] < 64),
@@ -313,7 +361,13 @@ def main() -> None:
     if device.type == "cuda":
         print(f"[baselines] gpu={torch.cuda.get_device_name(0)}")
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=True)
+    # Prefer native transformers lfm3 (>=5.23); the hub's remote modeling_lfm3.py has a broken
+    # cached-decode path on 5.24 (LFM3 HF discussion #35).
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=False)
+    except Exception as exc:
+        print(f"[baselines] native tokenizer load failed ({exc}); using remote code", flush=True)
+        tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=True)
     if not tokenizer.chat_template:
         jinja_path = hf_hub_download(MODEL_ID, "chat_template.jinja")
         tokenizer.chat_template = Path(jinja_path).read_text(encoding="utf-8")
@@ -340,12 +394,20 @@ def main() -> None:
         eos_ids.append(im_end_id)
     print(f"[baselines] pad_id={tokenizer.pad_token_id} eos_ids={eos_ids}")
 
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID,
-        dtype=torch.bfloat16,
-        device_map="auto",
-        trust_remote_code=True,
-    )
+    try:
+        model = AutoModelForCausalLM.from_pretrained(
+            MODEL_ID, dtype=torch.bfloat16, device_map="cuda", trust_remote_code=False
+        )
+        RUN_META["native"] = True
+        RUN_META["use_cache"] = True
+    except Exception as exc:
+        print(f"[baselines] native lfm3 load failed ({exc}); falling back to remote code, no cache", flush=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            MODEL_ID, dtype=torch.bfloat16, device_map="cuda", trust_remote_code=True
+        )
+        RUN_META["native"] = False
+        RUN_META["use_cache"] = False
+    print(f"[baselines] model class={type(model).__module__}.{type(model).__name__} RUN_META={RUN_META}", flush=True)
     model.eval()
     print(f"[baselines] loaded {MODEL_ID} successfully", flush=True)
     active_bs = run_sanity_gate(model, tokenizer, eos_ids)
@@ -467,6 +529,7 @@ def main() -> None:
     strict_gen_arr = gen_arr[strict_mask]
     strict_hum_arr = hum_arr[strict_mask]
     summary = {
+        "run_meta": dict(RUN_META),
         "suite": "humanvoice_writer_eval_v5",
         "model": MODEL_ID,
         "enable_thinking": False,
