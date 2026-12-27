@@ -85,12 +85,23 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 
 
 def strip_think(text: str) -> str:
+    # Remove thinking channels BEFORE stripping special tokens.
+    text = re.sub(r"<\|channel\|>thought.*?<channel\|>", "", text, flags=re.DOTALL)
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    text = re.sub(r"<thought>.*?</thought>", "", text, flags=re.DOTALL)
     for open_tag, close_tag in (("<think>", "</think>"), ("<thought>", "</thought>")):
         if close_tag in text:
             text = text.rsplit(close_tag, 1)[1]
         if text.lstrip().startswith(open_tag):
             text = text.lstrip()[len(open_tag) :]
-    text = re.sub(r"<\|channel\|>thought.*?<channel\|>", "", text, flags=re.DOTALL)
+    # Strip leftover special/control tokens when decoding with skip_special_tokens=False.
+    text = re.sub(
+        r"<\|(?:im_end|im_start|eot_id|endoftext|end_of_turn|content_model_end_sampling|start_of_turn|channel|end_of_thought)\|>",
+        "",
+        text,
+    )
+    for marker in ("<end_of_turn>", "<start_of_turn>", "<turn|>", "<|turn>", "<eos>", "<pad>", "<bos>"):
+        text = text.replace(marker, "")
     return text.strip()
 
 
@@ -220,9 +231,12 @@ def gen_batch(model, tok, prompts: list[str], max_new: int, eos_ids: list[int], 
             ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(chunk))
             for i in range(len(chunk)):
                 tl = gen[i, plen:].tolist()
-                while tl and tl[-1] in stop_set:
-                    tl.pop()
-                raw = tok.decode(tl, skip_special_tokens=True).strip()
+                # Truncate at the first EOS token in case a batched row kept generating past EOS.
+                for pos, tid in enumerate(tl):
+                    if tid in stop_set:
+                        tl = tl[:pos]
+                        break
+                raw = tok.decode(tl, skip_special_tokens=False).strip()
                 results.append(
                     {
                         "raw_output": strip_think(raw),
@@ -231,8 +245,8 @@ def gen_batch(model, tok, prompts: list[str], max_new: int, eos_ids: list[int], 
                     }
                 )
             idx += len(chunk)
-            if idx % 32 == 0 or idx == len(prompts):
-                print(f"  [gen] {idx}/{len(prompts)} (bs={cur_bs})", flush=True)
+            if idx == len(chunk) or idx % 32 == 0 or idx == len(prompts):
+                print(f"  [gen] {idx}/{len(prompts)} (bs={cur_bs}) sample_toks={results[-1]['output_tokens']}", flush=True)
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             if cur_bs <= 1:
@@ -279,13 +293,21 @@ def eval_one(
         tok.padding_side = "left"
         if tok.pad_token_id is None:
             tok.pad_token = tok.eos_token
-        eos_ids = []
-        if tok.eos_token_id is not None:
+        eos_ids: list[int] = []
+        gen_eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
+        if isinstance(gen_eos, int):
+            eos_ids.append(gen_eos)
+        elif isinstance(gen_eos, (list, tuple)):
+            for x in gen_eos:
+                if isinstance(x, int) and x not in eos_ids:
+                    eos_ids.append(x)
+        if tok.eos_token_id is not None and int(tok.eos_token_id) not in eos_ids:
             eos_ids.append(int(tok.eos_token_id))
-        for tok_str in ("<|im_end|>", "<end_of_turn>", "<|eot_id|>"):
+        for tok_str in ("<|im_end|>", "<end_of_turn>", "<|eot_id|>", "<turn|>", "<|content_model_end_sampling|>"):
             tid = tok.convert_tokens_to_ids(tok_str)
             if isinstance(tid, int) and tid >= 0 and tid != tok.unk_token_id and tid not in eos_ids:
                 eos_ids.append(tid)
+        print(f"[rival] {slug} eos_ids={eos_ids} pad_id={tok.pad_token_id}", flush=True)
 
         # 2-prompt sanity probe
         probe_p = [
@@ -305,6 +327,7 @@ def eval_one(
         ]
         print(f"[rival] {slug} DocVault 200 ...", flush=True)
         dv_gens = gen_batch(model, tok, dv_prompts, max_new=512, eos_ids=eos_ids, bs=bs)
+        print(f"[rival] {slug} DocVault[0] ({dv_gens[0]['output_tokens']} toks): {dv_gens[0]['raw_output'][:160]!r}", flush=True)
         write_jsonl(
             out_dir / f"{slug}_docvault_preds.jsonl",
             [{"id": r["id"], "doc_type": r["doc_type"], **g} for r, g in zip(dv_rows, dv_gens)],
