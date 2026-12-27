@@ -1,0 +1,116 @@
+{
+  "task": "P5-TLAB-CPU-RIVALS",
+  "host": "tlab (Intel i7-10610U, 4 physical / 8 logical cores, CPU-only)",
+  "flags": "-c 4096 -b 128 -ub 128 -t 4 -n 128 --single-turn --simple-io --reasoning off --no-repack",
+  "load_avg_at_start": [
+    0.0,
+    0.03,
+    0.42
+  ],
+  "models": [
+    {
+      "slug": "lfm3_1.7b_q4km",
+      "file": "LFM3-1.7B-Q4_K_M.gguf",
+      "hf_id": "LiquidAI/LFM3-1.7B",
+      "status": "ok",
+      "disk_mib": 1048.7,
+      "median_max_rss_mib": 1185.6,
+      "median_prompt_tok_per_sec": 38.5,
+      "median_gen_tok_per_sec": 18.35,
+      "runs": [
+        {
+          "rc": 0,
+          "elapsed_s": 7.62,
+          "max_rss_mib": 1185.7,
+          "prompt_tok_per_sec": 37.9,
+          "gen_tok_per_sec": 18.3
+        },
+        {
+          "rc": 0,
+          "elapsed_s": 7.12,
+          "max_rss_mib": 1185.5,
+          "prompt_tok_per_sec": 39.1,
+          "gen_tok_per_sec": 18.4
+        }
+      ]
+    },
+    {
+      "slug": "qwen3.5_2b_q4km",
+      "file": "Qwen3.5-2B-Q4_K_M.gguf",
+      "hf_id": "Qwen/Qwen3.5-2B",
+      "status": "ok",
+      "disk_mib": 1221.5,
+      "median_max_rss_mib": 1416.05,
+      "median_prompt_tok_per_sec": 41.95,
+      "median_gen_tok_per_sec": 14.4,
+      "runs": [
+        {
+          "rc": 0,
+          "elapsed_s": 7.85,
+          "max_rss_mib": 1416.0,
+          "prompt_tok_per_sec": 41.6,
+          "gen_tok_per_sec": 14.4
+        },
+        {
+          "rc": 0,
+          "elapsed_s": 9.56,
+          "max_rss_mib": 1416.1,
+          "prompt_tok_per_sec": 42.3,
+          "gen_tok_per_sec": 14.4
+        }
+      ]
+    },
+    {
+      "slug": "minicpm5_2b_q4km",
+      "file": "MiniCPM5-2B-Q4_K_M.gguf",
+      "hf_id": "openbmb/MiniCPM5-2B",
+      "status": "ok",
+      "disk_mib": 1489.0,
+      "median_max_rss_mib": 1722.95,
+      "median_prompt_tok_per_sec": 35.6,
+      "median_gen_tok_per_sec": 13.85,
+      "runs": [
+        {
+          "rc": 0,
+          "elapsed_s": 6.98,
+          "max_rss_mib": 1722.9,
+          "prompt_tok_per_sec": 35.6,
+          "gen_tok_per_sec": 13.8
+        },
+        {
+          "rc": 0,
+          "elapsed_s": 4.93,
+          "max_rss_mib": 1723.0,
+          "prompt_tok_per_sec": 35.6,
+          "gen_tok_per_sec": 13.9
+        }
+      ]
+    },
+    {
+      "slug": "gemma4_e2b_q4km",
+      "file": "gemma-4-E2B-it-Q4_K_M.gguf",
+      "hf_id": "google/gemma-4-E2B-it",
+      "status": "ok",
+      "disk_mib": 2962.8,
+      "median_max_rss_mib": 3123.05,
+      "median_prompt_tok_per_sec": 89.2,
+      "median_gen_tok_per_sec": 11.8,
+      "runs": [
+        {
+          "rc": 0,
+          "elapsed_s": 8.93,
+          "max_rss_mib": 3123.1,
+          "prompt_tok_per_sec": 90.5,
+          "gen_tok_per_sec": 11.9
+        },
+        {
+          "rc": 0,
+          "elapsed_s": 7.22,
+          "max_rss_mib": 3123.0,
+          "prompt_tok_per_sec": 87.9,
+          "gen_tok_per_sec": 11.7
+        }
+      ]
+    }
+  ]
+}
