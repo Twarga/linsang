@@ -338,7 +338,6 @@ def main() -> None:
     device = torch.device("cuda")
     amp_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
 
-    local_dir = get_lfm3_local_dir()
     w_train_rows = load_jsonl(hf_hub_download(DATASET_REPO, "writer_train_v5.jsonl", repo_type="dataset"))
     h_train_rows = load_jsonl(hf_hub_download(DATASET_REPO, "human_vs_ai_train_v5.jsonl", repo_type="dataset"))
     h_eval_rows = load_jsonl(hf_hub_download(DATASET_REPO, "human_vs_ai_eval_v5.jsonl", repo_type="dataset"))
@@ -349,7 +348,12 @@ def main() -> None:
     strict_eval_authors = {str(r["author"]) for r in strict_eval_rows}
     assert not ({str(r.get("author")) for r in w_train_rows} & strict_eval_authors), "writer_train overlaps unseen eval!"
 
-    lfm3_negs = generate_lfm3_train_negatives(w_train_rows, local_dir)
+    if NEG_OUT.exists() and NEG_OUT.stat().st_size > 0:
+        lfm3_negs = load_jsonl(NEG_OUT)
+        print(f"[hp-v2] reusing {len(lfm3_negs)} cached raw LFM3 train negatives from {NEG_OUT}", flush=True)
+    else:
+        local_dir = get_lfm3_local_dir()
+        lfm3_negs = generate_lfm3_train_negatives(w_train_rows, local_dir)
     combined_train = h_train_rows + lfm3_negs
 
     # Optionally load held-out Phase 2A raw LFM3 eval tweets filtered strictly to the 9 unseen authors.
@@ -455,8 +459,9 @@ def main() -> None:
             "caught_as_ai_rate_p_lt_0_5": round(float((lp < 0.5).mean()), 6),
         }
 
-    with tarfile.open(TAR_PATH, "w:gz") as tf:
-        tf.add(CKPT_DIR, arcname="humanpulse_v2_ckpt")
+    if not os.environ.get("HP_SKIP_TAR"):
+        with tarfile.open(TAR_PATH, "w:gz") as tf:
+            tf.add(CKPT_DIR, arcname="humanpulse_v2_ckpt")
 
     metrics = {
         "task": "P2-HUMANPULSE-V2",
@@ -471,7 +476,7 @@ def main() -> None:
         "strict_unseen_plus_lfm3_raw": combined_res,
         "lfm3_raw_eval_detection": lfm3_raw_stats,
         "epoch_history": history,
-        "artifact_tar_mb": round(TAR_PATH.stat().st_size / (1024 * 1024), 2),
+        "artifact_tar_mb": round(TAR_PATH.stat().st_size / (1024 * 1024), 2) if TAR_PATH.exists() else 0.0,
         "elapsed_seconds": round(time.time() - t0, 2),
     }
     METRICS_PATH.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
