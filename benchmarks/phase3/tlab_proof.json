@@ -2,78 +2,78 @@
   "device": "cpu",
   "route_probe": {
     "samples": 10,
-    "accuracy": 0.8,
-    "mean_latency_ms": 744.4380282,
+    "accuracy": 1.0,
+    "mean_latency_ms": 754.4687590999999,
     "rows": [
       {
         "expected": "siteforge_gen",
-        "predicted": "docvault",
-        "confidence": 0.6560443043708801,
-        "ok": false,
-        "latency_ms": 1022.3272400000001
+        "predicted": "siteforge_gen",
+        "confidence": 0.9762570261955261,
+        "ok": true,
+        "latency_ms": 1057.972865
       },
       {
         "expected": "siteforge_gen",
         "predicted": "siteforge_gen",
-        "confidence": 0.9999999403953552,
+        "confidence": 0.9999998211860657,
         "ok": true,
-        "latency_ms": 694.9593950000001
-      },
-      {
-        "expected": "siteforge_patch",
-        "predicted": "docvault",
-        "confidence": 0.6340875029563904,
-        "ok": false,
-        "latency_ms": 1008.4909049999999
+        "latency_ms": 693.409496
       },
       {
         "expected": "siteforge_patch",
         "predicted": "siteforge_patch",
-        "confidence": 0.9999200105667114,
+        "confidence": 0.9999995231628418,
         "ok": true,
-        "latency_ms": 694.8651639999999
+        "latency_ms": 1013.130767
+      },
+      {
+        "expected": "siteforge_patch",
+        "predicted": "siteforge_patch",
+        "confidence": 0.9999924302101135,
+        "ok": true,
+        "latency_ms": 695.199653
       },
       {
         "expected": "docvault",
         "predicted": "docvault",
         "confidence": 1.0,
         "ok": true,
-        "latency_ms": 1042.44041
+        "latency_ms": 1011.102149
       },
       {
         "expected": "docvault",
         "predicted": "docvault",
-        "confidence": 0.9999997019767761,
+        "confidence": 1.0,
         "ok": true,
-        "latency_ms": 1009.6763419999999
+        "latency_ms": 1044.222999
       },
       {
         "expected": "humanvoice",
         "predicted": "humanvoice",
         "confidence": 0.9999998807907104,
         "ok": true,
-        "latency_ms": 428.84861
+        "latency_ms": 479.414003
       },
       {
         "expected": "humanvoice",
         "predicted": "humanvoice",
-        "confidence": 0.9998435974121094,
+        "confidence": 0.9997347593307495,
         "ok": true,
-        "latency_ms": 693.8131400000001
-      },
-      {
-        "expected": "general",
-        "predicted": "general",
-        "confidence": 0.9999997615814209,
-        "ok": true,
-        "latency_ms": 426.397391
+        "latency_ms": 700.257152
       },
       {
         "expected": "general",
         "predicted": "general",
         "confidence": 1.0,
         "ok": true,
-        "latency_ms": 422.561685
+        "latency_ms": 426.737452
+      },
+      {
+        "expected": "general",
+        "predicted": "general",
+        "confidence": 1.0,
+        "ok": true,
+        "latency_ms": 423.24105499999996
       }
     ]
   },
@@ -85,11 +85,11 @@
     ],
     "outputs_equal_count": 14,
     "prefix_freeze": {
-      "cold_ms": 9929.274597,
-      "warm_ms": 3886.127508,
+      "cold_ms": 9962.489585,
+      "warm_ms": 3933.673464,
       "hit": true
     },
-    "tokenjump_speedup": 1.0479637613965311,
+    "tokenjump_speedup": 1.0485544068539718,
     "deltalock_patch_undo": null,
     "rows": [
       {
@@ -99,7 +99,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 28079.832904,
+            "elapsed_ms": 27697.817607,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -108,16 +108,16 @@
               "forced_tokens": 0,
               "decode_calls": 281,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 10002.965876999999,
-              "total_ms": 28079.683255,
-              "tok_per_sec": 9.936009515004766,
+              "ttft_ms": 9907.515241000001,
+              "total_ms": 27697.673448999998,
+              "tok_per_sec": 10.073048211566414,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 25953.463821,
+            "elapsed_ms": 26122.080611,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -126,9 +126,9 @@
               "forced_tokens": 84,
               "decode_calls": 227,
               "tokenjump_pct": 30.107526881720432,
-              "ttft_ms": 10024.098423,
-              "total_ms": 25953.314472,
-              "tok_per_sec": 10.750072030337476,
+              "ttft_ms": 9945.028674,
+              "total_ms": 26121.931898,
+              "tok_per_sec": 10.68068016904069,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -142,7 +142,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 16942.181488,
+            "elapsed_ms": 17084.100834,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -151,16 +151,16 @@
               "forced_tokens": 0,
               "decode_calls": 151,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 7659.096657,
-              "total_ms": 16942.066913000002,
-              "tok_per_sec": 8.794676633325606,
+              "ttft_ms": 7722.752194,
+              "total_ms": 17083.991868999998,
+              "tok_per_sec": 8.721615014952688,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 16062.334126,
+            "elapsed_ms": 16353.665468,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -169,9 +169,9 @@
               "forced_tokens": 46,
               "decode_calls": 123,
               "tokenjump_pct": 30.87248322147651,
-              "ttft_ms": 7684.145447,
-              "total_ms": 16062.223543000002,
-              "tok_per_sec": 9.276424251045551,
+              "ttft_ms": 7848.830562,
+              "total_ms": 16353.555365999999,
+              "tok_per_sec": 9.11116859088512,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -185,7 +185,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 16199.284113000002,
+            "elapsed_ms": 16357.415995,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -194,16 +194,16 @@
               "forced_tokens": 0,
               "decode_calls": 134,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 7956.832517000001,
-              "total_ms": 16199.159784,
-              "tok_per_sec": 8.148570775280403,
+              "ttft_ms": 8023.736797,
+              "total_ms": 16357.296260999998,
+              "tok_per_sec": 8.069793313869479,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 15598.262814,
+            "elapsed_ms": 15796.296341,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -212,9 +212,9 @@
               "forced_tokens": 29,
               "decode_calls": 115,
               "tokenjump_pct": 21.96969696969697,
-              "ttft_ms": 7945.115308,
-              "total_ms": 15598.138476,
-              "tok_per_sec": 8.462548284405935,
+              "ttft_ms": 8034.103184999999,
+              "total_ms": 15796.171083000001,
+              "tok_per_sec": 8.356455454072648,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -228,7 +228,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 24267.537916999998,
+            "elapsed_ms": 25061.294862,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -237,16 +237,16 @@
               "forced_tokens": 0,
               "decode_calls": 239,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 9432.262302,
-              "total_ms": 24267.394751,
-              "tok_per_sec": 9.766190496828417,
+              "ttft_ms": 9535.672551,
+              "total_ms": 25061.156161,
+              "tok_per_sec": 9.456866174786374,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 22980.799054,
+            "elapsed_ms": 23263.792951,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -255,9 +255,9 @@
               "forced_tokens": 72,
               "decode_calls": 193,
               "tokenjump_pct": 30.379746835443036,
-              "ttft_ms": 9369.939161,
-              "total_ms": 22980.652493,
-              "tok_per_sec": 10.313023099417702,
+              "ttft_ms": 9582.053952999999,
+              "total_ms": 23263.652209,
+              "tok_per_sec": 10.187566331838124,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -271,7 +271,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 45879.764639,
+            "elapsed_ms": 46427.348777,
             "verifier_passed": false,
             "error": "[DocIssue { code: \"line_math_mismatch\", field: \"items[0].line_total_cents\", message: \"expected ~7966 cents (2000 * 3983 / 1000), got 7986\" }]",
             "last_decode": {
@@ -280,16 +280,16 @@
               "forced_tokens": 0,
               "decode_calls": 116,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8600.448708,
-              "total_ms": 15665.137794,
-              "tok_per_sec": 7.277305919623882,
+              "ttft_ms": 8638.424109000001,
+              "total_ms": 15868.297014,
+              "tok_per_sec": 7.1841357581990115,
               "prefix_freeze_hit": false
             },
             "exact_match": false
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 44260.623568,
+            "elapsed_ms": 44632.640821,
             "verifier_passed": false,
             "error": "[DocIssue { code: \"line_math_mismatch\", field: \"items[0].line_total_cents\", message: \"expected ~7966 cents (2000 * 3983 / 1000), got 7986\" }]",
             "last_decode": {
@@ -298,9 +298,9 @@
               "forced_tokens": 34,
               "decode_calls": 96,
               "tokenjump_pct": 29.82456140350877,
-              "ttft_ms": 8634.137972,
-              "total_ms": 15147.828992,
-              "tok_per_sec": 7.525830933278072,
+              "ttft_ms": 8665.020841000001,
+              "total_ms": 15314.650120999999,
+              "tok_per_sec": 7.443852722673638,
               "prefix_freeze_hit": false
             },
             "exact_match": false
@@ -314,7 +314,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 16676.743233,
+            "elapsed_ms": 16826.551364,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -323,16 +323,16 @@
               "forced_tokens": 0,
               "decode_calls": 139,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8182.288945,
-              "total_ms": 16676.616974,
-              "tok_per_sec": 8.215095436538027,
+              "ttft_ms": 8182.554007000001,
+              "total_ms": 16826.427314,
+              "tok_per_sec": 8.141954167894728,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 16191.991791,
+            "elapsed_ms": 16356.755507999998,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -341,9 +341,9 @@
               "forced_tokens": 29,
               "decode_calls": 120,
               "tokenjump_pct": 21.16788321167883,
-              "ttft_ms": 8190.526391,
-              "total_ms": 16191.867622,
-              "tok_per_sec": 8.461037552818008,
+              "ttft_ms": 8271.287111,
+              "total_ms": 16356.632912999998,
+              "tok_per_sec": 8.375806972541062,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -357,7 +357,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 24355.446914,
+            "elapsed_ms": 24611.417434,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -366,16 +366,16 @@
               "forced_tokens": 0,
               "decode_calls": 240,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 9443.233168,
-              "total_ms": 24355.300508,
-              "tok_per_sec": 9.772000141070894,
+              "ttft_ms": 9498.21833,
+              "total_ms": 24611.268964,
+              "tok_per_sec": 9.670366869263557,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 23570.817911,
+            "elapsed_ms": 23268.812959000003,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -384,9 +384,9 @@
               "forced_tokens": 72,
               "decode_calls": 194,
               "tokenjump_pct": 30.252100840336134,
-              "ttft_ms": 9631.990778000001,
-              "total_ms": 23570.672557,
-              "tok_per_sec": 10.097293550892715,
+              "ttft_ms": 9512.148725,
+              "total_ms": 23268.657971,
+              "tok_per_sec": 10.22835095589192,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -400,7 +400,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 19813.162364,
+            "elapsed_ms": 19878.388825,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -409,16 +409,16 @@
               "forced_tokens": 0,
               "decode_calls": 190,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8093.7566400000005,
-              "total_ms": 19813.043013000002,
-              "tok_per_sec": 9.488698928107453,
+              "ttft_ms": 7981.231216,
+              "total_ms": 19878.272646999998,
+              "tok_per_sec": 9.457562200625752,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 18604.20658,
+            "elapsed_ms": 18823.256883,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -427,9 +427,9 @@
               "forced_tokens": 58,
               "decode_calls": 154,
               "tokenjump_pct": 30.851063829787233,
-              "ttft_ms": 7959.380257000001,
-              "total_ms": 18604.079416,
-              "tok_per_sec": 10.10531055023959,
+              "ttft_ms": 7945.931272,
+              "total_ms": 18823.141661,
+              "tok_per_sec": 9.987705739341084,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -443,7 +443,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 16408.00926,
+            "elapsed_ms": 16603.699045999998,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -452,16 +452,16 @@
               "forced_tokens": 0,
               "decode_calls": 135,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8188.959717,
-              "total_ms": 16407.885947,
-              "tok_per_sec": 8.105858392093321,
+              "ttft_ms": 8202.426604999999,
+              "total_ms": 16603.575201,
+              "tok_per_sec": 8.010322981040233,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 15950.458986,
+            "elapsed_ms": 16079.652928000001,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -470,9 +470,9 @@
               "forced_tokens": 29,
               "decode_calls": 116,
               "tokenjump_pct": 21.804511278195488,
-              "ttft_ms": 8193.694496999999,
-              "total_ms": 15950.331699999999,
-              "tok_per_sec": 8.338384586697968,
+              "ttft_ms": 8193.357997,
+              "total_ms": 16079.533472000001,
+              "tok_per_sec": 8.271384255743412,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -486,7 +486,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 18584.309046000002,
+            "elapsed_ms": 18778.114252000003,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -495,16 +495,16 @@
               "forced_tokens": 0,
               "decode_calls": 167,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8335.573255,
-              "total_ms": 18584.153034,
-              "tok_per_sec": 8.878532139620779,
+              "ttft_ms": 8362.964511,
+              "total_ms": 18777.973722,
+              "tok_per_sec": 8.786890558201625,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 17791.267768,
+            "elapsed_ms": 18393.847544,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -513,9 +513,9 @@
               "forced_tokens": 48,
               "decode_calls": 137,
               "tokenjump_pct": 29.09090909090909,
-              "ttft_ms": 8384.819709,
-              "total_ms": 17791.131913,
-              "tok_per_sec": 9.274283435526343,
+              "ttft_ms": 8471.637835,
+              "total_ms": 18393.712575999998,
+              "tok_per_sec": 8.970456579564637,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -529,7 +529,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 21953.568266000002,
+            "elapsed_ms": 22424.43386,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -538,16 +538,16 @@
               "forced_tokens": 0,
               "decode_calls": 227,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 7917.673449999999,
-              "total_ms": 21953.446234000003,
-              "tok_per_sec": 10.248960350085506,
+              "ttft_ms": 8131.015482000001,
+              "total_ms": 22424.313886,
+              "tok_per_sec": 10.033751808142167,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 20656.439875,
+            "elapsed_ms": 20888.913438,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -556,9 +556,9 @@
               "forced_tokens": 70,
               "decode_calls": 183,
               "tokenjump_pct": 31.11111111111111,
-              "ttft_ms": 7979.885515,
-              "total_ms": 20656.320304,
-              "tok_per_sec": 10.8925499163774,
+              "ttft_ms": 7993.444104,
+              "total_ms": 20888.793292,
+              "tok_per_sec": 10.771325890144675,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -572,7 +572,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 15967.162274,
+            "elapsed_ms": 16120.573268000002,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -581,16 +581,16 @@
               "forced_tokens": 0,
               "decode_calls": 130,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8025.195720999999,
-              "total_ms": 15967.043411,
-              "tok_per_sec": 8.016512306330824,
+              "ttft_ms": 8049.000628,
+              "total_ms": 16120.452253,
+              "tok_per_sec": 7.940223883990559,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 15318.617876999999,
+            "elapsed_ms": 15488.249085,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -599,9 +599,9 @@
               "forced_tokens": 29,
               "decode_calls": 111,
               "tokenjump_pct": 22.65625,
-              "ttft_ms": 7937.88105,
-              "total_ms": 15318.490273,
-              "tok_per_sec": 8.355914827038125,
+              "ttft_ms": 8020.446691,
+              "total_ms": 15488.129472,
+              "tok_per_sec": 8.264393723683872,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -615,7 +615,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 21007.516346,
+            "elapsed_ms": 21274.972693,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -624,16 +624,16 @@
               "forced_tokens": 0,
               "decode_calls": 196,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 8863.738035,
-              "total_ms": 21007.377166000002,
-              "tok_per_sec": 9.234851093833118,
+              "ttft_ms": 8968.292258,
+              "total_ms": 21274.835585,
+              "tok_per_sec": 9.118754371797886,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 19822.66069,
+            "elapsed_ms": 20024.655768999997,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -642,9 +642,9 @@
               "forced_tokens": 60,
               "decode_calls": 158,
               "tokenjump_pct": 30.927835051546392,
-              "ttft_ms": 8804.87329,
-              "total_ms": 19822.520649000002,
-              "tok_per_sec": 9.786848173104909,
+              "ttft_ms": 8847.293345,
+              "total_ms": 20024.519081000002,
+              "tok_per_sec": 9.688122806608341,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -658,7 +658,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 14463.933974,
+            "elapsed_ms": 14637.52779,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -667,16 +667,16 @@
               "forced_tokens": 0,
               "decode_calls": 116,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 7441.142524,
-              "total_ms": 14463.825433,
-              "tok_per_sec": 7.881732293304843,
+              "ttft_ms": 7457.378532,
+              "total_ms": 14637.42059,
+              "tok_per_sec": 7.7882574528112265,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 13921.816952000001,
+            "elapsed_ms": 14053.560856,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -685,9 +685,9 @@
               "forced_tokens": 34,
               "decode_calls": 96,
               "tokenjump_pct": 29.82456140350877,
-              "ttft_ms": 7427.722158,
-              "total_ms": 13921.702901,
-              "tok_per_sec": 8.188653414792478,
+              "ttft_ms": 7451.206237,
+              "total_ms": 14053.455051,
+              "tok_per_sec": 8.111884201165756,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -701,7 +701,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 16039.355721,
+            "elapsed_ms": 16181.412295000002,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -710,16 +710,16 @@
               "forced_tokens": 0,
               "decode_calls": 132,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 7974.782579000001,
-              "total_ms": 16039.232478999998,
-              "tok_per_sec": 8.105125988429164,
+              "ttft_ms": 7993.836695999999,
+              "total_ms": 16181.246699,
+              "tok_per_sec": 8.033991596459252,
               "prefix_freeze_hit": false
             },
             "exact_match": true
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 15461.999446,
+            "elapsed_ms": 15602.571073,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -728,9 +728,9 @@
               "forced_tokens": 29,
               "decode_calls": 113,
               "tokenjump_pct": 22.307692307692307,
-              "ttft_ms": 7929.467987,
-              "total_ms": 15461.877112,
-              "tok_per_sec": 8.407776045452248,
+              "ttft_ms": 7942.151229,
+              "total_ms": 15602.449439,
+              "tok_per_sec": 8.33202507774523,
               "prefix_freeze_hit": false
             },
             "exact_match": true
@@ -747,11 +747,11 @@
     ],
     "outputs_equal_count": 3,
     "prefix_freeze": {
-      "cold_ms": 6400.227104,
-      "warm_ms": 1948.264979,
+      "cold_ms": 6287.230965,
+      "warm_ms": 1956.483303,
       "hit": true
     },
-    "tokenjump_speedup": 1.0015856282219895,
+    "tokenjump_speedup": 1.0004379856933998,
     "deltalock_patch_undo": {
       "patch_ok": true,
       "undo_ok": true,
@@ -767,7 +767,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 60131.238841,
+            "elapsed_ms": 60422.443358000004,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -776,16 +776,16 @@
               "forced_tokens": 0,
               "decode_calls": 844,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6490.036415,
-              "total_ms": 60130.74769,
-              "tok_per_sec": 14.002819395176559,
+              "ttft_ms": 6311.144477,
+              "total_ms": 60421.950588,
+              "tok_per_sec": 13.935332967671918,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 59432.231799999994,
+            "elapsed_ms": 60467.472849000005,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -794,9 +794,9 @@
               "forced_tokens": 48,
               "decode_calls": 836,
               "tokenjump_pct": 5.660377358490566,
-              "ttft_ms": 6277.577531000001,
-              "total_ms": 59431.730759,
-              "tok_per_sec": 14.26847223141964,
+              "ttft_ms": 6284.58834,
+              "total_ms": 60466.984782,
+              "tok_per_sec": 14.024182007045194,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -810,7 +810,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 59719.755657,
+            "elapsed_ms": 61253.134951,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -819,16 +819,16 @@
               "forced_tokens": 0,
               "decode_calls": 843,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6518.370564,
-              "total_ms": 59719.25552,
-              "tok_per_sec": 14.0825600164816,
+              "ttft_ms": 7109.7761009999995,
+              "total_ms": 61252.641139,
+              "tok_per_sec": 13.730020197684654,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 59209.531966999995,
+            "elapsed_ms": 60045.845294000006,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -837,9 +837,9 @@
               "forced_tokens": 49,
               "decode_calls": 828,
               "tokenjump_pct": 5.826397146254459,
-              "ttft_ms": 6506.749065,
-              "total_ms": 59209.051263,
-              "tok_per_sec": 14.20390940338449,
+              "ttft_ms": 6466.2508530000005,
+              "total_ms": 60045.352698999995,
+              "tok_per_sec": 14.006079774663496,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -853,7 +853,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 57850.437872,
+            "elapsed_ms": 58685.40844399999,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -862,16 +862,16 @@
               "forced_tokens": 0,
               "decode_calls": 819,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6260.855517999999,
-              "total_ms": 57849.940615,
-              "tok_per_sec": 14.122745698863497,
+              "ttft_ms": 6283.77416,
+              "total_ms": 58684.919544000004,
+              "tok_per_sec": 13.921804892097374,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 60030.379457999996,
+            "elapsed_ms": 60281.276634,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -880,9 +880,9 @@
               "forced_tokens": 48,
               "decode_calls": 835,
               "tokenjump_pct": 5.667060212514758,
-              "ttft_ms": 6315.935051,
-              "total_ms": 60029.873003,
-              "tok_per_sec": 14.109641710514214,
+              "ttft_ms": 6251.023305000001,
+              "total_ms": 60280.771244,
+              "tok_per_sec": 14.050915118049447,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -896,7 +896,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 52723.146579,
+            "elapsed_ms": 53515.123948,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -905,16 +905,16 @@
               "forced_tokens": 0,
               "decode_calls": 740,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6242.623699,
-              "total_ms": 52722.697931,
-              "tok_per_sec": 13.997766217613632,
+              "ttft_ms": 6283.084153,
+              "total_ms": 53514.664226,
+              "tok_per_sec": 13.79061254842825,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 52557.123103000005,
+            "elapsed_ms": 53876.763246,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -923,9 +923,9 @@
               "forced_tokens": 48,
               "decode_calls": 728,
               "tokenjump_pct": 6.486486486486487,
-              "ttft_ms": 6274.383029,
-              "total_ms": 52556.676556,
-              "tok_per_sec": 14.080037941735489,
+              "ttft_ms": 6536.846385000001,
+              "total_ms": 53876.306656,
+              "tok_per_sec": 13.735165714400154,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -939,7 +939,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 64418.74381300001,
+            "elapsed_ms": 65416.918277,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -948,16 +948,16 @@
               "forced_tokens": 0,
               "decode_calls": 916,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6482.561307,
-              "total_ms": 64418.22613799999,
-              "tok_per_sec": 14.18853102291241,
+              "ttft_ms": 6536.4701700000005,
+              "total_ms": 65416.390663,
+              "tok_per_sec": 13.972033472598255,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 64040.144831000005,
+            "elapsed_ms": 64919.227578000005,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -966,9 +966,9 @@
               "forced_tokens": 49,
               "decode_calls": 901,
               "tokenjump_pct": 5.361050328227571,
-              "ttft_ms": 6519.1484900000005,
-              "total_ms": 64039.62478299999,
-              "tok_per_sec": 14.272413417428877,
+              "ttft_ms": 6525.437242,
+              "total_ms": 64918.699532000006,
+              "tok_per_sec": 14.079148328432968,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -982,7 +982,7 @@
         "runs": [
           {
             "tokenjump": false,
-            "elapsed_ms": 54002.404519,
+            "elapsed_ms": 54194.316939,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -991,16 +991,16 @@
               "forced_tokens": 0,
               "decode_calls": 749,
               "tokenjump_pct": 0.0,
-              "ttft_ms": 6304.537121,
-              "total_ms": 54001.937030999994,
-              "tok_per_sec": 13.832837136400906,
+              "ttft_ms": 6336.496513,
+              "total_ms": 54193.854423,
+              "tok_per_sec": 13.783850732768169,
               "prefix_freeze_hit": false
             },
             "exact_match": null
           },
           {
             "tokenjump": true,
-            "elapsed_ms": 53024.052177000005,
+            "elapsed_ms": 53742.005696,
             "verifier_passed": true,
             "error": null,
             "last_decode": {
@@ -1009,9 +1009,9 @@
               "forced_tokens": 48,
               "decode_calls": 736,
               "tokenjump_pct": 6.4171122994652405,
-              "ttft_ms": 6283.476461,
-              "total_ms": 53023.591552,
-              "tok_per_sec": 14.106928220176103,
+              "ttft_ms": 6256.191347999999,
+              "total_ms": 53741.552775000004,
+              "tok_per_sec": 13.918466463588333,
               "prefix_freeze_hit": false
             },
             "exact_match": null
@@ -1033,9 +1033,9 @@
           "forced_tokens": 0,
           "decode_calls": 22,
           "tokenjump_pct": 0.0,
-          "ttft_ms": 1259.2769480000002,
-          "total_ms": 2432.102871,
-          "tok_per_sec": 8.223336372189168,
+          "ttft_ms": 1262.657838,
+          "total_ms": 2461.829765,
+          "tok_per_sec": 8.124038584771926,
           "prefix_freeze_hit": false
         }
       },
@@ -1048,9 +1048,9 @@
           "forced_tokens": 0,
           "decode_calls": 17,
           "tokenjump_pct": 0.0,
-          "ttft_ms": 1269.55967,
-          "total_ms": 2178.386743,
-          "tok_per_sec": 6.885829638929271,
+          "ttft_ms": 1281.56539,
+          "total_ms": 2180.5631609999996,
+          "tok_per_sec": 6.878956898969643,
           "prefix_freeze_hit": false
         }
       },
@@ -1063,9 +1063,9 @@
           "forced_tokens": 0,
           "decode_calls": 19,
           "tokenjump_pct": 0.0,
-          "ttft_ms": 1241.0710250000002,
-          "total_ms": 2237.127694,
-          "tok_per_sec": 7.599029794139235,
+          "ttft_ms": 1245.700871,
+          "total_ms": 2291.008544,
+          "tok_per_sec": 7.420312789544971,
           "prefix_freeze_hit": false
         }
       }
@@ -1074,7 +1074,7 @@
   "kb_query": {
     "mounted": true,
     "queries": 5,
-    "p95_us": 4669.345,
+    "p95_us": 4637.773,
     "max_token_count": 225,
     "within_450_budget": true
   },
@@ -1084,13 +1084,13 @@
     "memory_bomb_aborted": true
   },
   "telemetry": {
-    "rss_mib": 1506,
-    "hwm_mib": 1506,
+    "rss_mib": 1433,
+    "hwm_mib": 1433,
     "autogear": {
       "logical_cores": 8,
       "threads": 4,
       "total_mib": 31427,
-      "available_mib": 26470,
+      "available_mib": 26469,
       "avx2": true,
       "avx512": false,
       "neon": false,
@@ -1112,11 +1112,11 @@
       "forced_tokens": 0,
       "decode_calls": 19,
       "tokenjump_pct": 0.0,
-      "ttft_ms": 1241.0710250000002,
-      "total_ms": 2237.127694,
-      "tok_per_sec": 7.599029794139235,
+      "ttft_ms": 1245.700871,
+      "total_ms": 2291.008544,
+      "tok_per_sec": 7.420312789544971,
       "prefix_freeze_hit": false
     },
-    "switch_ms": 1240.757441
+    "switch_ms": 1245.1909130000001
   }
 }

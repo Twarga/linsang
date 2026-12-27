@@ -150,26 +150,26 @@
       "phase": 3,
       "title": "Build linsangd daemon: llama-cpp-2 + TokenJump + PrefixFreeze + LoRA swap + AutoGear",
       "category": "rust_unsafe",
-      "status": "in_progress",
+      "status": "done",
       "assigned_worker": "codex",
       "critic": "gemini",
       "real_bar": "100% valid schema output, <1.5 GB RSS on tlab, <2% 4-bit drift vs Colab, measured TokenJump speedup",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "Scalpel task #2 reserved for Astra (FFI/TokenJump/PrefixFreeze)."
+      "notes": "Phase 3B PASS: BATCH=128 (compute buf 278->69.5 MiB), use_extra_bufts=false on CPU (eliminated 682 MiB CPU_REPACK dup), single-active lazy LoRA swap, mean-pooled ROUTE_MAX_TOKENS=48 embeddings, ls_supports_gpu_offload() AutoGear fix. 80/80 Rust tests, 0 clippy warnings, GLIBC<=2.38 native release binary, 11/11 tools tests."
     },
     {
       "id": "P3-TLAB-PROOF",
       "phase": 3,
       "title": "Verify all 3 .lnsg cartridges live on tlab no-GPU i7-10610U (idle vs loaded)",
       "category": "benchmark",
-      "status": "pending",
+      "status": "done",
       "assigned_worker": "tlab",
       "critic": "gemini",
       "real_bar": "Published tok/s, TTFT ms, PrefixFreeze switch ms, TokenJump %, and RSS MB on tlab",
-      "attempts": 0,
+      "attempts": 1,
       "best_score": null,
-      "notes": "Uses existing ~/llm/models/LFM3-1.7B-Q4_K_M.gguf."
+      "notes": "Live tlab CPU proof (benchmarks/phase3/tlab_proof.json, ctx=4096, 5 verified .lnsg packs): VmRSS/VmHWM=1433 MiB (idle HTTP 1345 MiB, down from 2212 MiB), AutoGear gpu=None n_gpu_layers=0, route_probe=10/10 (100%, mean 754.5 ms), SiteForge=6/6 (100%, DeltaLock patch+undo OK, PrefixFreeze 6287->1956 ms 3.21x, 13.91 t/s), DocVault=14/15 (93.3%, TokenJump 21.2-31.1% forced 1.0486x, PrefixFreeze 9962->3934 ms 2.53x, 8.91 t/s), HumanVoice=3/3, KB p95=4.64 ms (<=450 tok), Luau sandbox 3/3 OK, HTTP loopback smoke 200 OK."
     },
     {
       "id": "P4-STUDIO-UI",
