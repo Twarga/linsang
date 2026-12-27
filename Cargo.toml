@@ -6,6 +6,8 @@ members = [
     "crates/linsang-purescrape",
     "crates/linsang-deltalock",
     "crates/linsang-siteforge",
+    "crates/linsang-docvault",
+    "crates/linsang-kb-pack",
 ]
 
 [workspace.package]
