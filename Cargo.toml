@@ -4,6 +4,8 @@ members = [
     "crates/linsang-zeropack",
     "crates/linsang-microindex",
     "crates/linsang-purescrape",
+    "crates/linsang-deltalock",
+    "crates/linsang-siteforge",
 ]
 
 [workspace.package]
