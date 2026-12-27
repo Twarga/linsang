@@ -312,7 +312,9 @@ def main() -> None:
     ap.add_argument("--hp-ckpt", type=Path, default=Path("/content/out/humanpulse_v2_ckpt"))
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--max-seq-len", type=int, default=1024)
+    ap.add_argument("--max-sft-rows", type=int, default=0)
     ap.add_argument("--max-dpo-pairs", type=int, default=300)
+    ap.add_argument("--grad-ckpt", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -335,6 +337,31 @@ def main() -> None:
 
     # Load and encode SFT data.
     raw_sft = load_jsonl(args.sft_jsonl)
+    if args.max_sft_rows > 0 and len(raw_sft) > args.max_sft_rows:
+        buckets: dict[str, list[dict]] = {}
+        for r in raw_sft:
+            k = str(r.get("mode") or r.get("doc_type") or "all")
+            buckets.setdefault(k, []).append(r)
+        s_rng = random.Random(args.seed)
+        for v in buckets.values():
+            s_rng.shuffle(v)
+        total_raw = len(raw_sft)
+        sampled: list[dict] = []
+        keys = sorted(buckets.keys())
+        allocated = 0
+        for idx, k in enumerate(keys):
+            v = buckets[k]
+            if idx == len(keys) - 1:
+                take = min(len(v), args.max_sft_rows - allocated)
+            else:
+                take = min(len(v), round(args.max_sft_rows * len(v) / total_raw))
+            sampled.extend(v[:take])
+            allocated += take
+        if len(sampled) < args.max_sft_rows:
+            leftover = [r for k in keys for r in buckets[k] if r not in sampled]
+            sampled.extend(leftover[: args.max_sft_rows - len(sampled)])
+        raw_sft = sampled
+        print(f"[lora:{args.lens}] stratified SFT sample -> {len(raw_sft)}/{total_raw} rows", flush=True)
     target_key = "target_text" if args.lens == "humanvoice" else "target_json"
     encoded_sft = []
     skipped_sft = 0
@@ -386,7 +413,7 @@ def main() -> None:
         local_dir, dtype=amp_dtype, device_map="cuda", trust_remote_code=False
     )
     base.config.use_cache = False
-    use_grad_ckpt = (amp_dtype == torch.float16 and args.max_seq_len > 1024)
+    use_grad_ckpt = bool(args.grad_ckpt)
     if use_grad_ckpt:
         base.gradient_checkpointing_enable()
         base.enable_input_require_grads()
@@ -483,7 +510,7 @@ def main() -> None:
 
     # Stage 2: Reference-anchored DPO + RPO stabilizer
     ref_lps = precompute_ref_lps(model, dpo_pairs, amp_dtype)
-    dpo_loss = run_dpo_epoch(model, dpo_pairs, ref_lps, lr_a=2e-5, lr_b=1.6e-4, beta=0.1, rpo_alpha=0.1, amp_dtype=amp_dtype, grad_accum=8)
+    dpo_loss = run_dpo_epoch(model, dpo_pairs, ref_lps, lr_a=1.5e-5, lr_b=1.2e-4, beta=0.1, rpo_alpha=0.2, amp_dtype=amp_dtype, grad_accum=8)
     post_dpo_val = eval_sft_loss(model, va_items, amp_dtype)
     print(f"[lora:{args.lens}] DPO loss={dpo_loss:.4f} post_dpo_val_loss={post_dpo_val:.4f}", flush=True)
     stage2_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if "lora_" in k}
