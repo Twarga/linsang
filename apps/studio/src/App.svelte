@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Menu } from 'lucide-svelte';
   import CommandOmnibox from './components/CommandOmnibox.svelte';
   import DocVaultLens from './components/DocVaultLens.svelte';
   import HumanVoiceLens from './components/HumanVoiceLens.svelte';
@@ -13,7 +12,9 @@
   import type { LensId, TelemetryResponse, ThemeMode } from './lib/types';
 
   const initialParams =
-    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams();
   const initialView = initialParams.get('view');
   const initialTheme = initialParams.get('theme');
 
@@ -28,7 +29,7 @@
   let theme = $state<ThemeMode>(initialTheme === 'light' ? 'light' : 'dark');
   let omniboxOpen = $state(initialView === 'omnibox');
   let packsOpen = $state(false);
-  let mobileMenuOpen = $state(false);
+  const lenses = ['siteforge', 'docvault', 'humanvoice', 'knowledge'] as const;
   let live = $state(false);
   let telemetry = $state<TelemetryResponse>(PREVIEW_TELEMETRY);
   let activePacks = $state<string[]>(PREVIEW_TELEMETRY.active_packs);
@@ -59,13 +60,28 @@
 
   $effect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.altKey && e.code === 'Space') || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      if (
+        (e.altKey && e.code === 'Space') ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')
+      ) {
         e.preventDefault();
+        packsOpen = false;
         omniboxOpen = !omniboxOpen;
       } else if (e.key === 'Escape') {
         omniboxOpen = false;
         packsOpen = false;
-        mobileMenuOpen = false;
+      } else if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !omniboxOpen &&
+        !packsOpen &&
+        e.target instanceof HTMLElement &&
+        !e.target.isContentEditable &&
+        !e.target.closest('input,textarea,select') &&
+        /^[1-4]$/.test(e.key)
+      ) {
+        selectLens(lenses[Number(e.key) - 1]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -74,6 +90,7 @@
     if (isTauriRuntime()) {
       import('@tauri-apps/api/event').then(({ listen }) => {
         listen('linsang:summon', () => {
+          packsOpen = false;
           omniboxOpen = true;
         }).then((fn) => {
           unlisten = fn;
@@ -89,7 +106,7 @@
 
   function selectLens(lens: LensId): void {
     activeLens = lens;
-    mobileMenuOpen = false;
+    omniboxOpen = false;
   }
 
   function toggleTheme(): void {
@@ -97,131 +114,36 @@
   }
 </script>
 
-<div class="app-shell">
-  <div class="body-row">
-    <Sidebar
-      {activeLens}
-      {theme}
-      {activePacks}
-      {telemetry}
-      openMobile={mobileMenuOpen}
-      onSelectLens={selectLens}
-      onOpenOmnibox={() => {
-        omniboxOpen = true;
-        mobileMenuOpen = false;
-      }}
-      onOpenPacks={() => {
-        packsOpen = true;
-        mobileMenuOpen = false;
-      }}
-      onToggleTheme={toggleTheme}
-    />
-
-    <main class="main-pane">
-      <div class="mobile-bar">
-        <button
-          type="button"
-          class="btn btn-compact icon-btn"
-          onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
-          aria-label="Toggle navigation"
-        >
-          <Menu size={16} strokeWidth={1.5} />
-        </button>
-        <span class="mobile-brand">Linsang Studio</span>
-        <button
-          type="button"
-          class="btn btn-compact"
-          onclick={() => (omniboxOpen = true)}
-        >
-          Route
-        </button>
+<div class="studio">
+  <Sidebar {activeLens} {theme} {activePacks} {telemetry} onSelectLens={selectLens}
+    onOpenOmnibox={() => omniboxOpen=true} onOpenPacks={() => packsOpen=true} onToggleTheme={toggleTheme}/>
+  <main>
+    {#each lenses as lens}
+      <div hidden={lens!==activeLens}>
+        {#if lens==='siteforge'}<SiteForgeLens {live}/>
+        {:else if lens==='docvault'}<DocVaultLens {live}/>
+        {:else if lens==='humanvoice'}<HumanVoiceLens {live}/>
+        {:else}<KnowledgeLens {live}/>{/if}
       </div>
-
-      <div class="lens-slot">
-        {#if activeLens === 'siteforge'}
-          <SiteForgeLens {live} />
-        {:else if activeLens === 'docvault'}
-          <DocVaultLens {live} />
-        {:else if activeLens === 'humanvoice'}
-          <HumanVoiceLens {live} />
-        {:else}
-          <KnowledgeLens {live} />
-        {/if}
-      </div>
-    </main>
-  </div>
-
-  <TelemetryBar {live} {telemetry} />
-
-  <CommandOmnibox
-    open={omniboxOpen}
-    {live}
-    onClose={() => (omniboxOpen = false)}
-    onSelectLens={selectLens}
-  />
-
-  <PacksModal
-    open={packsOpen}
-    {live}
-    onClose={() => (packsOpen = false)}
-    onInstalled={refreshDaemon}
-  />
+    {/each}
+  </main>
+  <TelemetryBar {live} {telemetry}/>
 </div>
-
+{#if omniboxOpen}
+  <CommandOmnibox {live} onClose={()=>omniboxOpen=false} onSelectLens={selectLens}/>
+{/if}
+{#if packsOpen}
+  <PacksModal {activePacks} {live} onClose={()=>packsOpen=false} onInstalled={refreshDaemon}/>
+{/if}
 <style>
-  .app-shell {
-    width: 100%;
+  .studio {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr) 26px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main > div {
     height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: var(--bg-page);
-  }
-
-  .body-row {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-  }
-
-  .main-pane {
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .lens-slot {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .mobile-bar {
-    display: none;
-    height: 48px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-rail);
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .mobile-brand {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
-  .icon-btn {
-    width: 32px;
-    padding: 0;
-  }
-
-  @media (max-width: 760px) {
-    .mobile-bar {
-      display: flex;
-    }
+    overflow: auto;
   }
 </style>

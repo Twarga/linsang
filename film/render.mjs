@@ -88,10 +88,13 @@ async function openTab(chromeBin, baseUrl, width, height, debugPort) {
     chromeBin,
     [
       '--headless=new',
-      '--disable-gpu-sandbox',
       '--no-sandbox',
       '--disable-dev-shm-usage',
       '--hide-scrollbars',
+      '--enable-webgl',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
       '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding',
       `--user-data-dir=${profile}`,
@@ -185,14 +188,18 @@ async function renderContactSheets(chromeBin, baseUrl, duration) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const tab = await openTab(chromeBin, baseUrl, w, h, aspect === '16x9' ? 9410 : 9420);
+    let totalMs = 0;
     try {
       for (let i = 0; i < times.length; i++) {
         const t = times[i];
+        const t0 = performance.now();
         await tab.evalJs(`window.setFrame(${t}, "${aspect}"); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
         const { data } = await tab.call('Page.captureScreenshot', { format: 'png' });
+        totalMs += performance.now() - t0;
         const f = path.join(dir, `f_${String(i).padStart(2, '0')}.png`);
         fs.writeFileSync(f, Buffer.from(data, 'base64'));
       }
+      console.log(`  [${aspect}] avg frame+capture: ${(totalMs / times.length).toFixed(1)} ms`);
       // Save 4 key full-resolution stills on 16x9
       if (aspect === '16x9') {
         for (const [label, t] of [

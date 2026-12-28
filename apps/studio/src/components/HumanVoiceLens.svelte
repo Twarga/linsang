@@ -1,184 +1,169 @@
 <script lang="ts">
-  import { Check, Copy } from 'lucide-svelte';
+  import { Copy, PenLine } from 'lucide-svelte';
   import { api } from '../lib/api';
   import { PREVIEW_HUMANVOICE_DRAFT, PREVIEW_HUMANVOICE_HISTORY } from '../lib/fixtures';
-
   let { live }: { live: boolean } = $props();
-
-  const BANNED_HYPE = [
-    'supercharge',
-    'revolutionize',
-    'game-changing',
-    'unlock the power',
-    'seamless magic',
-    'ai-powered',
-  ];
-
-  let spark = $state(
-    'Running a 1.7B specialist locally on a laptop CPU vs waiting on cloud API queues',
-  );
-  let draft = $state(PREVIEW_HUMANVOICE_DRAFT);
-  let recent = $state<string[]>([...PREVIEW_HUMANVOICE_HISTORY]);
-  let busy = $state(false);
-  let copied = $state(false);
-  let statusError = $state('');
-
-  let hashtagCount = $derived((draft.match(/#[A-Za-z0-9_]+/g) || []).length);
-  let hypeCount = $derived(
-    BANNED_HYPE.reduce((sum, phrase) => sum + (draft.toLowerCase().includes(phrase) ? 1 : 0), 0),
-  );
-  let thinkLeak = $derived(draft.includes('<think>') || draft.includes('</think>') ? 1 : 0);
-  let charCount = $derived(Array.from(draft).length);
-  let emojis = $derived((draft.match(/\p{Extended_Pictographic}/gu) ?? []).length);
-  let dashes = $derived(draft.split('—').length - 1);
-
-  async function draftPost(): Promise<void> {
-    if (!spark.trim() || busy) return;
-    statusError = '';
-    if (!live) {
-      recent = [draft, ...recent].slice(0, 5);
-      draft = spark.trim().slice(0, 260);
-      return;
-    }
+  const raw =
+    "<think>Sure! Here's a viral tweet!</think> 🚀 Supercharge your local AI workflow with #LocalAI #EdgeAI — pure magic!!";
+  const modes = ['Raw AI', 'Diff', 'v2-clean'];
+  let mode = $state('v2-clean'),
+    draft = $state(PREVIEW_HUMANVOICE_DRAFT),
+    composer = $state(false);
+  let prompt = $state('Write about using a local model on the train.'),
+    status = $state(''),
+    busy = $state(false);
+  let text = $derived(mode === 'Raw AI' ? raw : draft);
+  let counts = $derived([
+    ['Hashtags', text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0],
+    [
+      'Emojis',
+      text.match(/\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3/gu)
+        ?.length ?? 0,
+    ],
+    ['Em-dashes', text.match(/—/g)?.length ?? 0],
+    ['Think leaks', text.match(/<think\b/gi)?.length ?? 0],
+  ]);
+  async function write() {
     busy = true;
+    status = '';
     try {
-      const res = await api.humanWrite(spark.trim());
-      recent = [draft, ...recent].slice(0, 5);
-      draft = res.text;
-    } catch (err) {
-      statusError = err instanceof Error ? err.message : 'Draft failed';
+      draft = (await api.humanWrite(prompt.trim())).text;
+      mode = 'v2-clean';
+      composer = false;
+    } catch {
+      status = 'Draft unavailable. Check linsangd.';
     } finally {
       busy = false;
     }
   }
-
-  async function copyDraft(): Promise<void> {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(draft);
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
+      await navigator.clipboard.writeText(text);
+      status = 'Copied';
     } catch {
-      copied = false;
+      status = 'Clipboard unavailable. Select the text to copy.';
     }
   }
 </script>
-
-<div class="desk">
-  <header class="toolbar">
-    <h1>HumanVoice</h1>
-    <span class="meta">85mm · short post</span>
-  </header>
-  <div class="split">
-    <main>
-      <article>
-        <div class="between">
-          <h2>Current draft</h2>
-          <button class="btn" onclick={copyDraft}>
-            {#if copied}<Check size={14} />Copied{:else}<Copy size={14} />Copy text{/if}
-          </button>
-        </div>
-        <p>{draft}</p>
-        <div class="checks meta">
-          {#each [['Hashtags', hashtagCount], ['Emojis', emojis], ['Em-dashes', dashes], ['Hype', hypeCount], ['Think leak', thinkLeak]] as [label, count]}
-            <span class={{ 'err-line': !!count }}>{label}: {count}</span>
-          {/each}
-          <span class={{ 'err-line': charCount > 280 }}>{charCount} / 280 chars</span>
-        </div>
-        <details open>
-          <summary>Spark</summary>
-          <textarea class="field" rows="2" aria-label="Spark" bind:value={spark}></textarea>
-          <button class="btn btn-primary" disabled={busy || !spark.trim()} onclick={draftPost}>
-            {busy ? 'Drafting…' : 'Draft post'}
-          </button>
-          {#if statusError}<div class="err-line" role="alert">{statusError}</div>{/if}
-        </details>
-      </article>
-    </main>
-    <aside class="aux">
-      <section>
-        <h2>Lens profile</h2>
-        <div class="meta">v2-clean · zero Opus</div>
-        <div class="between">Clean pass <strong>93.0%</strong></div>
-        <div class="between">strict53 win vs raw <strong>96.2%</strong></div>
-        <div class="between">Slop mean <strong>0.00</strong></div>
-      </section>
-      <section>
-        <h2>Recent drafts</h2>
-        {#each recent as text, i}
-          <button
-            disabled={busy}
-            onclick={() => {
-              recent[i] = draft;
-              draft = text;
-              copied = false;
-            }}
-          >
-            {text}
-          </button>
-        {/each}
-      </section>
-    </aside>
+<div class="room">
+  <div class="row top"><span class="label">HumanVoice / 85mm</span>
+    <div class="tabs">{#each modes as name}<button aria-pressed={mode===name} onclick={()=>{mode=name;status=''}}>{name}</button>{/each}</div>
+    <button aria-pressed={composer} onclick={()=>composer=!composer}><PenLine size={14}/>Composer</button>
   </div>
+  <article>
+    <div class="row">
+      <small>POST / {mode==='Diff'?'RAW SAMPLE → EDIT':mode==='Raw AI'?'RAW SAMPLE':'V2-CLEAN'}</small>
+      <button onclick={copy}><Copy size={14}/>{mode==='Diff'?'Copy edit':'Copy text'}</button>
+    </div>
+    {#if mode==='Raw AI'}<p>{raw}</p>
+    {:else}
+      {#if mode==='Diff'}<del>{raw}</del>{/if}
+      <textarea aria-label="Clean post" rows={Math.max(5,Math.ceil(draft.length/42))} bind:value={draft} oninput={()=>status=''}></textarea>
+    {/if}
+    {#if composer}
+      <div class="compose">
+        <label for="prompt" class="label">Writing brief</label>
+        <textarea id="prompt" class="field" rows="3" bind:value={prompt}></textarea>
+        <div class="row">
+          {#if !live}
+            <small>Start linsangd for custom drafts</small>
+            {#each PREVIEW_HUMANVOICE_HISTORY as sample,i}<button onclick={()=>{draft=sample;mode='v2-clean';status=''}}>Sample {i+1}</button>{/each}
+          {:else}
+            <button class="solid" disabled={busy||!prompt.trim()} onclick={write}>{busy?'Writing…':'Write post'}</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+    <small role="status">{status}</small>
+  </article>
+  <footer class="row">
+    {#each counts as [label,count]}<div><small>{label}</small><b class={{warn:count!==0}}>{count}</b></div>{/each}
+    <div><small>Characters</small><b class={{warn:Array.from(text).length>280}}>{Array.from(text).length} / 280</b></div>
+    <div class="row pulse">
+      <svg width="86" viewBox="0 0 100 63" fill="none" aria-label="HumanPulse calibration">
+        <path d="M6 52a44 44 0 0 1 88 0" stroke="var(--muted)" stroke-dasharray="1 3" style="stroke-width:8"/>
+        <path d="M6 52a44 44 0 0 1 88 0" stroke="var(--accent)" pathLength="100" stroke-dasharray="65.6 100" style="stroke-width:8"/>
+        <path d="M6 52a44 44 0 0 1 88 0" stroke="var(--ink)" pathLength="100" stroke-dasharray="4.2 100" style="stroke-width:8"/>
+        <text x="50" y="50" text-anchor="middle" fill="var(--ink)" class="mono">0.656</text>
+      </svg>
+      <small>HumanPulse · mean p_human<br/>v2-clean 0.656 / raw 0.042<br/>96.2% strict53 win · 0 closed-LLM rows</small>
+    </div>
+  </footer>
 </div>
-
 <style>
-  main {
-    overflow: auto;
-    padding: clamp(24px, 5vw, 80px) clamp(24px, 4vw, 64px);
+  .room {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 0 5vw;
+  }
+  .top,
+  footer {
+    padding: 24px 0;
+    flex-wrap: wrap;
+  }
+  .top {
+    border-bottom: 1px solid var(--line);
   }
   article {
-    max-width: 720px;
+    width: min(100%, 660px);
     margin: auto;
+    padding: 6vh 0;
   }
-  p {
-    font-size: 22px;
-    line-height: 1.55;
+  article > .row {
+    margin-bottom: 22px;
+  }
+  p,
+  article > textarea,
+  del {
+    font: 400 clamp(28px, 2.7vw, 38px)/1.4 var(--serif);
     letter-spacing: -0.012em;
-    margin: 32px 0;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .checks {
-    display: flex;
-    gap: 8px 16px;
-    flex-wrap: wrap;
-    padding: 16px 0;
-    border-block: 1px solid var(--border);
+  article > textarea {
+    resize: vertical;
+    field-sizing: content;
+    min-height: 5.6em;
   }
-  .checks span:last-child {
-    margin-left: auto;
-    color: var(--secondary);
+  del {
+    display: block;
+    font: 22px/1.5 Geist;
+    color: var(--muted);
+    text-decoration: line-through var(--accent) 2px;
+    margin-bottom: 20px;
   }
-  details {
-    margin-top: 40px;
+  footer,
+  .compose {
+    border-top: 1px solid var(--line);
+    padding-block: 24px;
   }
-  summary {
-    cursor: pointer;
-    font-weight: 500;
+  b {
+    display: block;
+    font: 500 17px var(--mono);
+    margin-top: 6px;
   }
-  textarea {
-    margin: 12px 0;
-    background: var(--bg-surface);
+  .warn {
+    color: var(--accent);
   }
-  details button {
-    margin-left: auto;
+  .pulse {
+    padding-left: 2vw;
+    border-left: 1px solid var(--line);
   }
-  section .between {
-    margin-top: 16px;
-    color: var(--secondary);
+  .field {
+    margin: 10px 0;
   }
-  strong {
-    font-family: var(--mono);
-    color: var(--text-primary);
-  }
-  section button {
-    border-radius: 0;
-    border-top: 1px solid var(--border);
-    padding: 16px 0;
-    text-align: left;
-    color: var(--secondary);
-    line-height: 1.65;
-    width: 100%;
-    overflow-wrap: anywhere;
+  @media (max-width: 700px) {
+    .tabs {
+      order: 3;
+      width: 100%;
+      justify-content: center;
+    }
+    .pulse {
+      border: 0;
+      padding: 12px 0;
+    }
+    .pulse small {
+      font-size: 10px;
+    }
   }
 </style>

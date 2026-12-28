@@ -1,33 +1,65 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<title>1 Gigabyte. — Linsang v1.0</title>
-<style>
-  body { margin: 0; background: #0B0B0A; overflow: hidden }
-  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain }
-</style>
-<canvas width="1920" height="1080"></canvas>
-<script src="scenes.js"></script>
-<script>
-  window.__ready = false;
-  async function prepare() {
-    const images = {};
-    const files = [
-      'hero_camera_body.webp', 'humanist_laptop.webp', 'optics_prism.webp',
-      'studio_siteforge.webp', 'studio_docvault.webp', 'studio_humanvoice.webp'
-    ];
-    const cues = fetch('cues.json').then(response => response.json());
-    await Promise.all(files.map(async file => {
-      const image = new Image();
-      image.src = 'assets/' + file;
-      await image.decode();
-      images[file.split('.')[0]] = image;
-    }));
-    await document.fonts.ready;
-    window.setFrame = createFilm(document.querySelector('canvas'), images, await cues);
-    window.setFrame(0, '16x9');
-    window.__ready = true;
-  }
-  prepare().catch(console.error);
-</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Linsang v1.0 · Twarga AI Labs</title>
+  <style>
+    @font-face {
+      font-family: Geist;
+      src: url(assets/fonts/Geist-Regular.woff2);
+      font-weight: 400;
+    }
+    @font-face {
+      font-family: Geist;
+      src: url(assets/fonts/Geist-Medium.woff2);
+      font-weight: 500;
+    }
+    @font-face {
+      font-family: Geist;
+      src: url(assets/fonts/Geist-SemiBold.woff2);
+      font-weight: 600;
+    }
+    @font-face {
+      font-family: GeistMono;
+      src: url(assets/fonts/GeistMono-Regular.woff2);
+      font-weight: 400;
+    }
+    @font-face {
+      font-family: GeistMono;
+      src: url(assets/fonts/GeistMono-Medium.woff2);
+      font-weight: 500;
+    }
+    @font-face {
+      font-family: InstrumentSerif;
+      src: url(assets/fonts/InstrumentSerif-Regular.woff2);
+    }
+    @font-face {
+      font-family: InstrumentSerif;
+      src: url(assets/fonts/InstrumentSerif-Italic.woff2);
+      font-style: italic;
+    }
+    html,
+    body {
+      margin: 0;
+      background: #09090b;
+      overflow: hidden;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+  <script type="module">
+    window.__ready = false
+    await Promise.all([...document.fonts].map((face) => face.load()))
+    await document.fonts.ready
+    const { setFrame } = await import('./scenes.js')
+    window.setFrame = setFrame
+    setFrame(0, innerHeight > innerWidth ? '9x16' : '16x9')
+    window.__ready = true
+  </script>
 </html>

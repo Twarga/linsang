@@ -14,12 +14,6 @@
   let doc = $state<ExtractedDocument>(PREVIEW_INVOICE);
   let csvText = $state('');
 
-  function fmtMoney(cents: number | null, currency: string | null): string {
-    if (cents === null) return '—';
-    const cur = currency || 'USD';
-    return `${(cents / 100).toFixed(2)} ${cur}`;
-  }
-
   function fmtQty(milli: number): string {
     const val = milli / 1000;
     return Number.isInteger(val) ? String(val) : val.toFixed(3);
@@ -51,7 +45,10 @@
 
   function pickSample(kind: 'invoice' | 'receipt' | 'contract'): void {
     activeSample = kind;
+    raw = false;
+    matched = -1;
     rawText = DOCVAULT_SAMPLES[kind];
+    extractedSource = rawText;
     showSample();
   }
 
@@ -128,11 +125,12 @@
     try {
       const jsonRes = (await api.docExtract(rawText.trim(), 'json')) as ExtractedDocument;
       doc = jsonRes;
+      extractedSource = rawText;
       csvText = '';
       const csvRes = (await api.docExtract(rawText.trim(), 'csv')) as { csv?: string };
       csvText = csvRes.csv || '';
     } catch (err) {
-      statusError = err instanceof Error ? err.message : 'Extraction failed';
+      statusError = 'Extraction failed';
     } finally {
       busy = false;
     }
@@ -140,7 +138,7 @@
 
   const samples = [
     ['invoice', 'Invoice'],
-    ['receipt', 'POS receipt'],
+    ['receipt', 'POS Receipt'],
     ['contract', 'Contract'],
   ] as const;
   let lines = $derived(
@@ -152,9 +150,7 @@
       ? 0
       : doc.total_cents -
           doc.tax_cents -
-          (doc.doc_type === 'invoice'
-            ? doc.subtotal_cents - doc.discount_cents
-            : subtotal + doc.tip_cents),
+          (doc.doc_type === 'invoice' ? subtotal - doc.discount_cents : subtotal + doc.tip_cents),
   );
   let verified = $derived(
     lines.filter(
@@ -165,262 +161,222 @@
   let balanced = $derived(
     drift === 0 && (doc.doc_type !== 'invoice' || subtotal === doc.subtotal_cents),
   );
+  let extractedSource = $state(DOCVAULT_SAMPLES.invoice);
+  let raw = $state(false),
+    matched = $state(-1);
+  const money = (cents: number) => (cents / 100).toFixed(2);
+  let total = $derived(
+    doc.doc_type === 'contract_summary' ? doc.contract_value_cents : doc.total_cents,
+  );
+  let heading = $derived(
+    doc.doc_type === 'invoice'
+      ? doc.vendor_name
+      : doc.doc_type === 'receipt'
+        ? doc.merchant_name
+        : doc.title,
+  );
+  let source = $derived(extractedSource.split('\n'));
+  let indices = $derived(
+    lines.map((item) =>
+      source.findIndex(
+        (line) => line.includes(item.description) && line.includes(money(item.line_total_cents)),
+      ),
+    ),
+  );
 </script>
-
 <div class="desk">
-  <header class="toolbar">
-    <h1>DocVault</h1>
-    <span class="meta">
-      50mm · {doc.doc_type === 'contract_summary' ? 'contract' : doc.doc_type}
-    </span>
-    <div class="spacer"></div>
-    <div class="segmented">
-      {#each ['table', 'json', 'csv'] as mode}
-        <button
-          aria-pressed={viewMode === mode}
-          onclick={() => (viewMode = mode as typeof viewMode)}
-        >
-          {mode === 'table' ? 'Table' : mode.toUpperCase()}
-        </button>
-      {/each}
+  <section>
+    <div class="row">
+      <div class="tabs">{#each samples as [id,name]}<button disabled={busy} aria-pressed={activeSample===id} onclick={()=>pickSample(id)}>{name}</button>{/each}</div>
+      <button aria-pressed={raw} disabled={busy} onclick={()=>raw=!raw}>Raw</button>
     </div>
-    <button class="btn" onclick={exportCsv}><Download size={14} /> Export CSV</button>
-  </header>
-  <div class="stats">
-    {#if doc.doc_type === 'contract_summary'}
-      <div>
-        Contract value<strong>{fmtMoney(doc.contract_value_cents, doc.currency)}</strong><span>
-          Exact fixed-point cents
-        </span>
-      </div>
-      <div>
-        Auto-renewal<strong>{doc.auto_renew ? 'Yes' : 'No'}</strong><span>
-          Effective {doc.effective_date}
-        </span>
-      </div>
-      <div>
-        Obligations<strong>{doc.key_obligations.length} listed</strong><span>40/40 contracts</span>
-      </div>
+    {#if raw}
+      <textarea aria-label="Raw document" class="field mono" disabled={busy} bind:value={rawText}></textarea>
+      <button class="solid" disabled={busy||!rawText.trim()} onclick={async()=>{await extract();if(!statusError)raw=false}}>Extract fields</button>
+      {#if statusError}<p role="alert">{statusError}</p>{/if}
     {:else}
-      <div>
-        {doc.doc_type === 'invoice' ? 'Total due' : 'Total paid'}<strong>
-          {fmtMoney(doc.total_cents, doc.currency)}
-        </strong><span>Exact fixed-point cents</span>
-      </div>
-      <div>
-        Math check<strong class={balanced ? 'ok-line' : 'err-line'}>
-          {drift === 0 && !balanced ? 'Check subtotal' : drift + '¢ drift'}
-        </strong><span>
-          {doc.doc_type === 'invoice' ? 'subtotal + tax - discount' : 'subtotal + tax + tip'}
-        </span>
-      </div>
-      <div>
-        Line items<strong>
-          {verified === lines.length ? verified : verified + '/' + lines.length} verified
-        </strong><span>100/100 invoices · 56/60 receipts</span>
-      </div>
-    {/if}
-  </div>
-  <div class="audit">
-    <aside>
-      <h2>Source document</h2>
-      <div class="segmented">
-        {#each samples as [id, name]}
-          <button disabled={busy} aria-pressed={activeSample === id} onclick={() => pickSample(id)}>
-            {name}
-          </button>
+      <div class={["paper",{receipt:activeSample==='receipt'}]}>
+        <div class="row">DOC / {activeSample.toUpperCase()} <i></i></div>
+        <h2>{source[0]?.split(' :: ')[0]}</h2>
+        {#each source as line,i}
+          {const item = $derived(indices.indexOf(i))}
+          {#if item!==-1}
+            <button class={{lit:matched===item}} onpointerenter={()=>matched=item} onpointerleave={()=>matched=-1}
+              onfocus={()=>matched=item} onblur={()=>matched=-1} onclick={()=>matched=item}>{line}</button>
+          {:else if i || line.includes(' :: ')}
+            <div class={{sum:line.startsWith('Total')}}>{i?line:line.split(' :: ')[1]}</div>
+          {/if}
         {/each}
       </div>
-      <textarea class="mono" aria-label="Source document" bind:value={rawText} disabled={busy}
-      ></textarea>
-      <button class="btn btn-primary" disabled={busy || !rawText.trim()} onclick={extract}>
-        {busy ? 'Extracting…' : 'Extract document'}
-      </button>
-      {#if statusError}<p class="err-line" role="alert">{statusError}</p>{/if}
-    </aside>
-    <article>
-      {#if viewMode !== 'table'}
-        <pre>{viewMode === 'json' ? JSON.stringify(doc, null, 2) : displayCsv}</pre>
-      {:else if doc.doc_type === 'contract_summary'}
-        <h3>{doc.title}</h3>
-        <p>{doc.parties.join(' · ')}</p>
-        <div class="between">Effective date <span>{doc.effective_date}</span></div>
-        <div class="between">Expiration <span>{doc.expiration_date ?? '—'}</span></div>
-        <div class="between">Governing law <span>{doc.governing_law ?? '—'}</span></div>
-        <h2>Key obligations</h2>
-        {#each doc.key_obligations as item}<div class="between">{item}</div>{/each}
-      {:else}
-        {#if doc.doc_type === 'invoice'}
-          <h3>{doc.vendor_name}</h3>
-          <p class="mono">
-            {doc.invoice_number} · {doc.invoice_date}{doc.due_date ? ' · Due ' + doc.due_date : ''}
-          </p>
-        {:else}
-          <h3>{doc.merchant_name}</h3>
-          <p class="mono">{doc.receipt_date} · {doc.payment_method ?? '—'}</p>
-        {/if}
-        <table>
-          <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
-          <tbody>
-            {#each lines as item}
-              <tr>
-                <td>{item.description}</td><td>{fmtQty(item.quantity_milli)}</td><td>
-                  {(item.unit_price_cents / 100).toFixed(2)}
-                </td><td>{(item.line_total_cents / 100).toFixed(2)}</td>
-              </tr>
-            {/each}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th colspan="3">Subtotal</th><td>
-                {((doc.doc_type === 'invoice' ? doc.subtotal_cents : subtotal) / 100).toFixed(2)}
-              </td>
+    {/if}
+  </section>
+  <article>
+    <div class="row"><span class="label">DocVault / {doc.doc_type==='contract_summary'?'Contract value':'Total due'}</span><small>50mm</small></div>
+    <h1>{total===null?'—':(doc.currency==='USD'?'$':'')+money(total)} <small>{doc.currency??''}</small></h1>
+    <p>{heading}</p>
+    {#if doc.doc_type!=='contract_summary'}
+      <div class={["proof mono",{valid:balanced&&verified===lines.length}]}>
+        {lines.map(l=>money(l.line_total_cents)).join(' + ')} + {money(doc.tax_cents)}
+        {doc.doc_type==='invoice'?' − '+money(doc.discount_cents):' + '+money(doc.tip_cents)}
+        {drift?'≠':'='} {money(doc.total_cents)} · {drift}¢ drift
+        {#if !balanced||verified!==lines.length} · Check line items{/if}
+      </div>
+    {:else}
+      <div class="proof mono">{doc.effective_date} → {doc.expiration_date??'Open'} · {doc.auto_renew?'Auto-renew':'No auto-renew'}</div>
+    {/if}
+    <div class="row formats">
+      <div class="tabs">{#each ['table','json','csv'] as mode}<button aria-pressed={viewMode===mode} onclick={()=>viewMode=mode as typeof viewMode}>{mode==='table'?'Table':mode.toUpperCase()}</button>{/each}</div>
+      <button onclick={exportCsv}><Download size={14}/> Export CSV</button>
+    </div>
+    {#if viewMode!=='table'}<pre>{viewMode==='json'?JSON.stringify(doc,null,2):displayCsv}</pre>
+    {:else if doc.doc_type==='contract_summary'}
+      {#each [['Parties',doc.parties.join(' · ')],['Law',doc.governing_law],['Obligations',doc.key_obligations.join(' · ')]] as pair}
+        <div class="row entry"><small>{pair[0]}</small>{pair[1]}</div>
+      {/each}
+    {:else}
+      <table>
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead>
+        <tbody>
+          {#each lines as line,i}
+            <tr class={{lit:matched===i}} onpointerenter={()=>matched=i} onpointerleave={()=>matched=-1}>
+              <td><button onfocus={()=>matched=i} onblur={()=>matched=-1} onclick={()=>matched=i}>{line.description}</button></td>
+              <td>{fmtQty(line.quantity_milli)}</td><td>{money(line.unit_price_cents)}</td><td>{money(line.line_total_cents)}</td>
             </tr>
-            <tr><th colspan="3">Tax</th><td>{(doc.tax_cents / 100).toFixed(2)}</td></tr>
-            {#if doc.doc_type === 'invoice'}
-              <tr>
-                <th colspan="3">Discount</th><td>{(-doc.discount_cents / 100).toFixed(2)}</td>
-              </tr>
-            {:else}
-              <tr><th colspan="3">Tip</th><td>{(doc.tip_cents / 100).toFixed(2)}</td></tr>
-            {/if}
-            <tr>
-              <th colspan="3">Total ({doc.currency})</th><td>
-                {(doc.total_cents / 100).toFixed(2)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      {/if}
-    </article>
-  </div>
+          {/each}
+          <tr><td colspan="3">Subtotal</td><td>{money(doc.doc_type==='invoice'?doc.subtotal_cents:subtotal)}</td></tr>
+          <tr><td colspan="3">Tax</td><td>{money(doc.tax_cents)}</td></tr>
+          <tr><td colspan="3">{doc.doc_type==='invoice'?'Discount':'Tip'}</td><td>{money(doc.doc_type==='invoice'?doc.discount_cents:doc.tip_cents)}</td></tr>
+          <tr><td colspan="3">Total</td><td>{money(doc.total_cents)}</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">{doc.doc_type==='invoice'?doc.invoice_number+' · '+doc.invoice_date+' · '+(doc.payment_terms??''):doc.receipt_date+' · '+(doc.payment_method??'')}</p>
+    {/if}
+  </article>
 </div>
-
 <style>
-  .stats {
+  .desk {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 24px 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--secondary);
+    grid-template-columns: 44% 56%;
+    min-height: 100%;
   }
-  .stats div {
-    padding: 0 28px;
+  section {
+    background: var(--stage);
+    padding: 4vh 3vw;
   }
-  .stats div + div {
-    border-left: 1px solid var(--border);
-  }
-  strong {
-    display: block;
-    font-size: 28px;
-    letter-spacing: -0.03em;
-    margin: 4px 0;
-  }
-  strong:not(.ok-line, .err-line) {
-    color: var(--text-primary);
-  }
-  .stats span,
-  th,
-  p {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .audit {
-    display: grid;
-    grid-template-columns: clamp(320px, 28vw, 420px) minmax(0, 1fr);
-    flex: 1;
-  }
-  aside {
-    background: var(--bg-surface);
-    border-right: 1px solid var(--border);
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .segmented button {
-    flex: 1;
-    padding: 0 8px;
-  }
+  .paper,
   textarea {
-    flex: 1;
-    min-height: 300px;
-    background: none;
-    border: 0;
-    resize: none;
-    color: var(--secondary);
-    line-height: 1.85;
+    margin: 4vh auto 20px;
+    display: block;
+    min-height: 56vh;
+  }
+  .paper {
+    background: #f5f2eb;
+    color: #25221d;
+    padding: 8%;
+    font: clamp(11px, 1vw, 14px)/2 var(--mono);
+    box-shadow: 0 14px 35px #0003;
+    overflow-wrap: anywhere;
+  }
+  .receipt {
+    max-width: 340px;
+  }
+  .paper .row {
+    border-bottom: 1px dashed #17141066;
+    padding-bottom: 16px;
+  }
+  i {
+    width: 76px;
+    height: 24px;
+    background: repeating-linear-gradient(
+      90deg,
+      #222 0 1px,
+      transparent 1px 3px,
+      #222 3px 6px,
+      transparent 6px 7px
+    );
+  }
+  h2 {
+    margin: 32px 0 18px;
+    font-size: 36px;
+  }
+  .sum {
+    margin: 16px 0;
+    border-top: 1px dashed #17141066;
+    padding-top: 16px;
+    font-weight: 500;
+  }
+  .paper button,
+  td button {
     padding: 0;
+    color: inherit;
+    font: inherit;
+    white-space: normal;
+    text-align: left;
+    justify-content: start;
+    width: 100%;
+    border-radius: 0;
+  }
+  .paper button:hover,
+  .lit {
+    background: #e84c222b;
+    color: inherit;
+    box-shadow: -3px 0 var(--accent);
   }
   article {
-    padding: 32px;
-    overflow: auto;
+    padding: 7vh 5vw;
   }
-  h3 {
-    font-size: 20px;
+  h1 {
+    font-size: 56px;
+    line-height: 1;
+    margin: 28px 0 8px;
   }
-  p {
-    margin: 8px 0 32px;
+  .proof {
+    margin: 26px 0 36px;
+    padding: 15px 0;
+    border-block: 1px solid var(--line);
+    font-size: 13px;
   }
-  article h2 {
-    margin: 32px 0 8px;
+  .valid {
+    color: var(--proof);
   }
-  .between {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--border);
+  .formats {
+    margin-bottom: 16px;
+    flex-wrap: wrap;
   }
   table {
     width: 100%;
     border-collapse: collapse;
     text-align: right;
+    font: 12px var(--mono);
+    margin-bottom: 22px;
   }
+  th,
   td,
+  .entry {
+    padding: 14px 6px;
+    border-bottom: 1px solid var(--line);
+  }
   th {
-    padding: 16px 0 16px 12px;
+    color: var(--muted);
+    font-weight: 400;
   }
-  thead th:first-child,
-  tbody td:first-child {
+  :is(th, td):first-child {
+    font-family: Geist;
     text-align: left;
-    padding-left: 0;
   }
-  tbody tr,
-  thead tr {
-    border-bottom: 1px solid var(--border);
-  }
-  tfoot :is(th, td) {
-    padding-block: 8px;
-  }
-  tfoot tr:first-child > * {
-    padding-top: 24px;
-  }
-  tfoot tr:last-child > * {
-    border-top: 1px solid var(--edge);
+  tbody tr:last-child {
     font-size: 16px;
-    color: var(--text-primary);
-    padding-top: 16px;
-    font-weight: 500;
   }
-  @media (max-width: 1060px) {
-    article,
-    .stats div {
-      padding: 16px;
-    }
-    strong {
-      font-size: 22px;
-    }
-  }
-  @media (max-width: 940px) {
-    .audit {
+  @media (max-width: 800px) {
+    .desk {
       display: block;
     }
-  }
-  @media (max-width: 600px) {
-    .stats {
-      grid-template-columns: 1fr;
-      padding: 0;
+    .paper {
+      min-height: 0;
+      margin: 18px auto 0;
     }
-    .stats div {
-      border-bottom: 1px solid var(--border);
+    article {
+      padding: 32px 5%;
     }
   }
 </style>

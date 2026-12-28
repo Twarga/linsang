@@ -213,15 +213,15 @@
     {
       "id": "P5-LAUNCH-FILM",
       "phase": 5,
-      "title": "Direct & render 75s cinematic launch film '1 Gigabyte.' on tlab:~/explainer-studio + SiteForge site",
+      "title": "Direct & render v2 60s 60 FPS 3D WebGL2 launch film, brand, Studio v2, and interactive site",
       "category": "media",
       "status": "done",
       "assigned_worker": "codex",
       "critic": "gemini",
-      "real_bar": "Script/pacing by Astra; SVGs & contact-sheet QA by Gemini; 60 FPS HD MP4 verified on tlab",
-      "attempts": 1,
+      "real_bar": "Zero-PPTX 3D WebGL2 film, Optical Bayonet brand, Studio v2, and 3D site visually verified; 60 FPS HD MP4s backed up to tlab",
+      "attempts": 2,
       "best_score": "100%",
-      "notes": "COMPLETE (17/17): Replaced cartoon explainer draft with original 62s 60 FPS HD launch film '1 Gigabyte.' directed by Codex Astra gpt-6.3-astra (film/{cinema.html,scenes.js,cues.json}, procedural 48kHz score -13.0 LUFS / -0.6 dB peak, parallel Chromium CDP renderer -> linsang_1gb_1080p60.mp4 38.77 MB & linsang_1gb_vertical60.mp4 25.77 MB, exact 60/1 fps, backed up to tlab:~/linsang-film/). Redesigned Linsang Studio v1.0 (apps/studio/src/, 11 files, svelte-check 0/0, 6/6 views visually verified) + flagship launch site (site/index.html, masked optics hero, rising Studio preview, interactive bayonet & benchmark chart, clean prism poster) while preserving unmodified 1.7B SiteForge.lnsg proof (site/siteforge_generated.html + generation_trace.json)."
+      "notes": "COMPLETE (17/17, v2 Creative Reboot by Codex Astra gpt-6.3-astra): Optical Bayonet / Nocturnal Slit-Iris brand mark (site/assets/brand-mark.svg, docs/BRAND.md) + 7 bundled SIL-OFL WOFF2 fonts (Geist, Geist Mono, Instrument Serif) + Three.js v0.170.0 (zero CDN). Redesigned Linsang Studio v2 (apps/studio/src/, 12 files, hardware-instrument bayonet UI, svelte-check 0/0, 6/6 views visually verified). Rebuilt site/index.html (real-time WebGL2 titanium lens hero with corrected bottom-arc engraving, live 4-lens simulator, Warm Archival Bone live race & benchmark matrix, exploded 4-layer architecture diagram, HTML5 video theater with extracted 1600x900 v2 poster) while preserving unmodified 1.7B SiteForge.lnsg proof (site/siteforge_generated.html, site/site_doc.json, site/generation_trace.json). Zero-PPTX 60.0s 60 FPS 3D WebGL2 film (film/{cinema.html,scenes.js,cues.json,audio.py,render.mjs,README.md}; 0 .webp, 0 CDN, 118 BPM procedural 48 kHz stereo score at -13.6 LUFS / -1.3 dBFS true peak; linsang_1gb_1080p60.mp4 38.58 MB 1920x1080 60/1 fps 3600 frames + linsang_1gb_vertical60.mp4 34.70 MB 1080x1920 60/1 fps 3600 frames; encoded frames verified & backed up to tlab:~/linsang-film/). Removed 8 unused legacy v1 .webp plates."
     }
   ]
 }

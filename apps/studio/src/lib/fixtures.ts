@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type {
   CartridgeMeta,
   InvoiceDoc,
@@ -67,7 +68,7 @@ const sections = [
     'body',
     'feature_asymmetric',
     'One base model',
-    'LiquidAI/LFM3-1.7B Q4_K_M stays resident while you switch .lnsg cartridges.',
+    'LiquidAI/LFM3-1.7B Q4_K_M occupies 1,048.7 MiB on disk and stays resident while you switch .lnsg cartridges.',
   ],
   [
     'site',
@@ -91,7 +92,7 @@ const sections = [
     'voice',
     'benchmark_table',
     'HumanVoice 71',
-    '93.0% clean pass. The v2-clean lens won 96.2% of strict53 automated comparisons against the base model.',
+    '93.0% clean pass. Hashtags, emojis and em-dashes each averaged 0.00. The v2-clean lens won 96.2% of strict53 automated comparisons against the base model.',
   ],
   [
     'kb',
@@ -109,65 +110,101 @@ const sections = [
     'bench',
     'feature_grid',
     'Test conditions',
-    'tlab · Intel i7-10610U · 0 GPU layers · 1,252 MiB idle RSS · 1,313 MiB peak HWM.',
+    'Intel i7-10610U · 0 GPU layers · 1,252 MiB idle RSS · 1,313 MiB peak HWM.',
   ],
 ];
 
-const ticks = Array.from(
-  { length: 120 },
+// Inline the local faces so the sandboxed page and its HTML export are self-contained.
+import display from '../assets/fonts/InstrumentSerif-Regular.woff2?inline';
+import italic from '../assets/fonts/InstrumentSerif-Italic.woff2?inline';
+import ui from '../assets/fonts/Geist-Medium.woff2?inline';
+import mono from '../assets/fonts/GeistMono-Regular.woff2?inline';
+
+const engravings = Array.from(
+  { length: 180 },
   (_, i) =>
-    `<path transform="rotate(${i * 3})" d="M0 -137v${i % 5 ? 6 : 13}" stroke="${i ? '#99958b' : '#D9643A'}" stroke-width="${i ? 1 : 3}"/>`,
+    `<path transform="rotate(${i * 2})" d="M0 -174v${i % 5 ? 4 : 10}" stroke="${i ? '#bbb7ab' : '#E84C22'}" stroke-width="${i ? 0.9 : 4}"/>`,
 ).join('');
 const blades = Array.from(
   { length: 9 },
   (_, i) =>
-    `<path transform="rotate(${i * 40})" d="M-89 0 Q-54 -64 15 -41 L41 -16 Q-29 -50 -89 0" fill="#35332e" stroke="#99958b" stroke-width=".8"/>`,
+    `<path transform="rotate(${i * 40})" d="M-107 -68Q-23 -102 22 -41L46 -17Q-21 -62 -107 27Z" fill="url(#steel)" stroke="#090909" stroke-width="1.5"/>`,
 ).join('');
+const optic = `<div class="optic"><svg viewBox="-200 -200 400 400" role="img" aria-label="Black anodized 35mm Linsang optical assembly">
+<g transform="rotate(-16)">
+<defs>
+  <linearGradient id="steel" x2="85%" y2="65%"><stop stop-color="#696865"/><stop offset=".48" stop-color="#363634"/><stop offset="1" stop-color="#121211"/></linearGradient>
+  <radialGradient id="glass" cx=".32" cy=".25" r=".78"><stop stop-color="#fff9e2" stop-opacity=".24"/><stop offset=".45" stop-color="#111" stop-opacity=".1"/><stop offset=".83" stop-color="#090908" stop-opacity=".82"/><stop offset=".96" stop-color="#473b2b" stop-opacity=".64"/><stop offset="1" stop-color="#100e0b"/></radialGradient>
+  <path id="arc" d="M-145 0a145 145 0 1 1 290 0a145 145 0 1 1-290 0"/>
+  <clipPath id="rim"><circle r="111"/></clipPath>
+</defs>
+<circle r="183" fill="url(#steel)" stroke="#080807" stroke-width="5"/>
+<circle r="178" fill="#191918" stroke="#73716c"/>
+${engravings}
+<circle r="161" fill="none" stroke="#080807" stroke-width="3"/>
+<text fill="#efece3" font-family="Mono" font-size="12" letter-spacing="3"><textPath href="#arc" startOffset="25%" text-anchor="middle">LINSANG   •   SITEFORGE   1 : 1.7   /   35</textPath><textPath href="#arc" startOffset="75%" text-anchor="middle">TWARGA AI LABS   •   Nº 0001</textPath></text>
+<circle cx="-149" r="5" fill="#E84C22"/><circle cx="149" r="3" fill="#dedcd3"/>
+<circle r="134" fill="#080807" stroke="#484641"/>
+${[131, 127, 123, 119, 115].map((r) => `<circle r="${r}" stroke="url(#steel)" fill="none" stroke-width="2"/>`).join('')}
+<g clip-path="url(#rim)">${blades}</g>
+<circle r="111" fill="url(#glass)"/><path fill="#fff8de" opacity=".16" d="M-95 -20Q-79 -93 6 -98L-20 -73Q-66 -61 -95 -20"/>
+<path fill="#e84c22" opacity=".56" d="M42 95Q90 62 100 12Q94 73 42 95"/>
+</g></svg></div>`;
 
 export const PREVIEW_SITEFORGE_HTML = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Linsang v1.0 · Twarga AI Labs</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linsang 1.0 · Twarga AI Labs</title>
 <style>
+@font-face{font-family:'Instrument Serif';src:url(${display})}
+@font-face{font-family:'Instrument Serif';font-style:italic;src:url(${italic})}
+@font-face{font-family:Geist;src:url(${ui})}
+@font-face{font-family:Mono;src:url(${mono})}
 *{box-sizing:border-box}
-html{background:#141412;color:#f4f1e9;font:14px/1.55 "IBM Plex Sans","Inter",system-ui,sans-serif;font-variant-numeric:tabular-nums;scrollbar-width:thin;scrollbar-color:#393833 transparent}
-body{margin:auto;max-width:1120px;padding:0 6vw}
-nav,footer,section,.stats{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #ffffff20;padding:20px 0}
+html,body{background:#f5f2eb;color:#131311;scrollbar-width:none;font:14px Geist,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;padding:0 5.5vw;min-height:100vh}
+nav,footer,section,.stats,strong,.cta{display:flex;align-items:center;gap:3vw}
+nav,section,footer,.stats{border-bottom:1px solid #17161135;padding:2.3vw 0}
 a{color:inherit;text-decoration:none}
-nav,footer,small{font-size:12px;color:#bdb9af}
-strong,h1,h2{font-weight:500;margin:0}
-strong{margin-right:auto;color:#f4f1e9;font-size:16px}
-.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;padding:clamp(32px,6vw,68px) 0;gap:12px}
-h1{font-size:clamp(32px,6vw,76px);line-height:1.04;letter-spacing:-.055em;text-wrap:balance;margin-top:16px}
-p{color:#bdb9af;max-width:46ch;margin:16px 0 24px;font-size:clamp(13px,1.9vw,18px)}
-small{font-family:"JetBrains Mono","IBM Plex Mono",ui-monospace,monospace}
-.cta{display:inline-block;padding:8px 16px;background:#D9643A;color:#100e0b;border-radius:6px;font-weight:600;font-size:13px}
-.stats{border-top:1px solid #ffffff20;padding:24px 0}
-.stats div{flex:1}
-.stats strong{display:block;font-size:clamp(20px,3.8vw,36px);letter-spacing:-.04em}
-section{padding:32px 0;align-items:start}
-section p{margin:0;width:58%;font-size:14px}
-h2{font-size:20px}
-@media(max-width:520px){.hero{grid-template-columns:1fr}svg{width:74%;margin:auto}nav a:first-of-type{display:none}.stats{gap:8px}.stats strong{font-size:16px}small{font-size:11px}section{display:block}section p{width:auto;margin-top:12px}}
+nav,footer{font-size:clamp(11px,1.35vw,16px)}
+strong{font-size:clamp(18px,2.3vw,28px);font-weight:400;gap:.7vw;letter-spacing:-.055em;margin-right:auto}
+strong svg{width:1.16em}
+.hero{display:grid;grid-template-columns:52% 48%;align-items:center;padding:5.5vw 0 6vw}
+h1,h2,b{font:400 8.8vw/.94 'Instrument Serif';letter-spacing:-.04em;margin:2vw 0}
+em{color:#c83b14}
+small{font:clamp(9px,1.12vw,14px) Mono;letter-spacing:.08em;text-transform:uppercase}
+.hero small:before{content:"";display:inline-block;background:#e84c22;width:.68em;height:.68em;margin-right:1em}
+p{font-size:clamp(12px,1.65vw,20px);line-height:1.55;color:#544f47;max-width:37ch;margin:0}
+.cta{width:fit-content;background:#161614;color:#fff;padding:1.25vw 1.9vw;margin-top:2.7vw;font-size:clamp(12px,1.4vw,17px);border-radius:4px}
+.cta:hover{background:#c83b14}
+.optic{width:94%;justify-self:center;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#111 0 .42deg,#666 .55deg,#222 .8deg,#111 1.2deg);box-shadow:inset 0 0 1vw .3vw #000,0 .4vw .4vw #0007,1.8vw 3vw 3vw -1vw #2e211778,0 0 0 .2vw #252421}
+.optic svg{display:block;width:100%}
+.stats{border-top:1px solid #17161135;gap:0;padding:3.2vw 0}
+.stats div{flex:1;padding-left:4vw;border-left:1px solid #17161135}
+.stats div:first-child{padding:0;border:none}
+b{font-size:4.4vw;display:block;margin:0 0 1vw}
+section,footer{justify-content:space-between}
+section p{width:55%}h2{font-size:3.6vw}
+@media(min-width:541px) and (min-aspect-ratio: 17/10){
+nav{padding:1.6vw 0}.hero{padding:3.4vw 0}.optic{width:86%}h1{font-size:7.8vw}.cta{margin-top:2vw}
+}
+@media(max-width:540px){nav{padding:17px 0}.hero{grid-template-columns:1fr;gap:32px;padding:32px 0}h1{font-size:15vw;margin:15px 0}p{font-size:14px}.cta{padding:12px 16px;margin-top:18px}.optic{width:74%}b{font-size:6vw}section{display:block;padding:18px 0}h2{font-size:28px}section p{width:100%}.stats{padding:24px 0}nav a:first-of-type{display:none}}
 </style></head><body>
-<nav id="blk_nav_01"><strong>Linsang</strong><a href="#blk_body_01">Lenses</a><a href="#blk_bench_01">Benchmarks ↘</a></nav>
+<nav id="blk_nav_01"><strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#131311">
+  <g fill="none" stroke="#131311" stroke-width="7">
+    <path transform="rotate(0 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(120 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(240 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+  </g>
+  <path fill-rule="evenodd" d="M32 11a21 21 0 1 1 0 42 21 21 0 1 1 0-42Zm0 2Q17 32 32 51q15-19 0-38Z"/>
+  <circle cx="32" cy="4" r="4" fill="#E84C22"/>
+</svg>Linsang</strong><a href="#blk_body_01">Overview</a><a href="#blk_site_01">Lenses</a><a href="#blk_bench_01">Benchmarks ↗</a></nav>
 <div class="hero" id="blk_hero_01"><div>
-<small>Twarga AI Labs / v1.0</small>
-<h1>One model.<br>Three lenses.</h1>
-<p>Build a page, check an invoice or draft a post. All on your laptop, entirely offline.</p>
-<a class="cta" href="#blk_body_01">Explore lenses ↘</a></div>
-<svg viewBox="-160 -160 320 320" width="100%" role="img" aria-label="Linsang optical mount with nine aperture blades">
-<circle r="149" fill="#0b0b0a" stroke="#55534e"/>
-<circle r="144" fill="#201f1c" stroke="#373531"/>${ticks}
-<circle r="117" fill="#111110" stroke="#66645d"/>
-<circle r="111" fill="none" stroke="#383631" stroke-width="6"/>
-<circle r="99" stroke="#77736b" fill="#191917"/>
-<circle r="94" fill="#0b0b0a" stroke="#45433c"/>${blades}
-<circle r="34" fill="#10100f" stroke="#514e46"/>
-<circle r="27" fill="#080807" stroke="#292824"/>
-<circle cy="-112" r="4" fill="#D9643A"/>
-</svg></div>
-<div class="stats" id="blk_metrics_01"><div><strong>1.05 GB</strong><small>Base model</small></div><div><strong>18.35 tok/s</strong><small>CPU decode</small></div><div><strong>30.7 MiB</strong><small>Per lens</small></div></div>
+<small>Twarga AI Labs &nbsp; / &nbsp; V1.0</small>
+<h1>One body.<br><em>Three lenses.</em></h1>
+<p>Build a site, reconcile an invoice, or write a post. One local model runs all three offline.</p>
+<a class="cta" href="#blk_body_01">Explore lenses <span>↘</span></a></div>
+${optic}</div>
+<div class="stats" id="blk_metrics_01"><div><b>1.05 GB</b><small>Base model</small></div><div><b>18.35 tok/s</b><small>CPU decode</small></div><div><b>30.7 MiB</b><small>Per lens</small></div></div>
 ${sections.map(([id, , title, body]) => `<section id="blk_${id}_01"><h2>${title}</h2><p>${body}</p></section>`).join('')}
 <footer id="blk_footer_01">Twarga AI Labs <a href="#blk_nav_01">Back to top ↑</a></footer>
 </body></html>`;
@@ -181,7 +218,7 @@ export const PREVIEW_SITEFORGE: SiteForgeResponse = {
     lang: 'en',
     page_title: 'Linsang v1.0 · Twarga AI Labs',
     meta_description: 'Three interchangeable lenses on one local model.',
-    theme: { ramp: 'obsidian', mode: 'dark', accent_hex: '#D9643A', font_pairing: 'technical' },
+    theme: { ramp: 'obsidian', mode: 'light', accent_hex: '#C83B14', font_pairing: 'editorial' },
     blocks: [
       ['nav', 'nav_quiet'],
       ['hero', 'hero_split'],
@@ -280,7 +317,7 @@ export const PREVIEW_KB_RESPONSE: KbQueryResponse = {
     {
       article_id: 'linsang-arch-03',
       section_title: 'Measured switch speedup on CPU',
-      text: 'On a no-GPU i7-10610U laptop, PrefixFreeze reduced SiteForge system-prompt prefill from 6,287 ms to 1,956 ms (3.21x faster) and DocVault from 9,962 ms to 3,934 ms (2.53x faster).',
+      text: 'On a no-GPU i7-10610U laptop, PrefixFreeze reduced SiteForge system-prompt prefill from 6.29 s to 1.96 s (3.21x faster).',
       score: 9.74,
       tokens: 65,
     },

@@ -3,506 +3,783 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Linsang v1.0 · Local AI with interchangeable lenses · Twarga AI Labs</title>
-<meta name="description" content="Run one 1.05 GB model offline. Swap lenses to build pages, check invoices and edit prose. Inspect the benchmarks, generated HTML and execution trace.">
+<title>Linsang v1.0 — Twarga AI Labs</title>
+<meta name="description" content="One local AI model, interchangeable .lnsg lenses and pure Rust verification. Try four lens simulations and inspect the benchmarks.">
+<link rel="icon" href="assets/brand-mark.svg">
+<link rel="preload" href="assets/fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root {
-  color-scheme:dark;
-  --deep:#0B0B0A; --page:#111110; --stage:#161614; --raised:#201F1D;
-  --paper:#EFE9DE; --secondary:#AAA398; --muted:#8A847A;
-  --accent:#D9643A; --ink:#E87D55; --line:rgba(239,233,222,.08);
-  --ease:cubic-bezier(.22,1,.36,1);
-  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
-  font:400 16px/1.55 system-ui,sans-serif;
-  font-variant-numeric:tabular-nums;
-  background:var(--page); color:var(--paper); scroll-padding-top:60px;
+@font-face{font-family:"Geist";src:url(assets/fonts/Geist-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist";src:url(assets/fonts/Geist-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist";src:url(assets/fonts/Geist-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(assets/fonts/GeistMono-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(assets/fonts/GeistMono-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(assets/fonts/InstrumentSerif-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(assets/fonts/InstrumentSerif-Italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+:root{--ink:#09090b;--bone:#f5f2eb;--hot:#e84c22;--rule:#ffffff28;--muted:#aaa9a6;--pad:max(6vw,(100vw - 1480px)/2);--serif:"Instrument Serif",serif;--mono:"Geist Mono",monospace;background:var(--ink);color:var(--bone);font:16px/1.5 Geist,sans-serif;scroll-behavior:smooth;scroll-padding-top:56px;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box;font-variant-numeric:tabular-nums}body,h1,h2,h3,p,figure{margin:0}
+a,button,input,summary{color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+a{text-decoration:none}button,summary,input[type=range]{cursor:pointer}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;border:1px solid var(--rule);background:transparent;border-radius:7px;padding:11px 17px;font-size:14px;font-weight:500;transition:background .14s,color .14s,transform .14s}
+a:hover,summary:hover{color:var(--hot)}button:hover,.btn:hover{background:#8882;color:inherit}
+button:active,.btn:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}
+.primary,button[aria-pressed=true]{background:var(--bone);color:var(--ink);border-color:transparent}
+.primary:hover,button[aria-pressed=true]:hover{background:white;color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:4px}
+[hidden]{display:none!important}
+header,.row,.brand,.links,.actions,.between{display:flex;align-items:center;gap:22px}
+.between,header{justify-content:space-between}
+header{position:fixed;inset:0 0 auto;background:#09090be8;backdrop-filter:blur(18px);height:56px;z-index:10;padding:0 var(--pad);border-bottom:1px solid #ffffff17;font-size:14px}
+.brand{font-weight:500;font-size:22px;letter-spacing:-.055em;gap:10px}
+.links{gap:32px;color:#c4c2be}header .btn{padding:6px 15px;font-size:13px}
+#menu{display:none}
+main>section{padding:110px var(--pad)}
+#hero{position:relative;isolation:isolate;min-height:max(100svh,650px);display:grid;align-items:center;padding-block:110px;overflow:hidden;background:radial-gradient(ellipse 44% 55% at 76% 48%,#262627 0%,#121214 57%,#09090b 100%)}
+.mono,small,pre,.kicker,.strip{font:400 12px/1.6 var(--mono);font-variant-numeric:tabular-nums}
+.kicker,small{text-transform:uppercase;font-size:11px;letter-spacing:.1em}
+.kicker{display:flex;gap:13px;align-items:center}
+.kicker:before{content:"";width:28px;height:2px;background:var(--hot)}
+h1,h2,h3,.display{font:400 clamp(56px,7.6vw,112px)/.94 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+h1{margin:30px 0 34px}h1 em{display:block;color:#d8d3c8;font-size:.785em;margin-top:.09em}
+.intro{width:fit-content;pointer-events:none}
+.intro a{pointer-events:auto}
+.strip{display:flex;flex-wrap:wrap;gap:0 12px;color:#c2c1bd;font-size:clamp(11px,1vw,14px)}
+.strip span+span:before{content:"·";color:#777;margin-right:12px}
+.actions{margin-top:38px;gap:12px}.actions a{padding:14px 21px;gap:16px}
+.play{width:0;height:0;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
+.arrow{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
+#optic{position:absolute;z-index:-1;left:74%;top:50%;transform:translate(-50%,-50%);width:min(51vw,92svh,860px);aspect-ratio:1;cursor:grab;touch-action:pan-y}
+#optic:active{cursor:grabbing}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.cross{position:absolute;color:#848482;font:18px var(--mono);left:3%;top:88px}
+.cross:after{content:"+"}.right{left:auto;right:3%}.low{top:auto;bottom:30px}
+.rail{position:absolute;bottom:32px;left:var(--pad);right:var(--pad);color:var(--muted)}
+.rail a,.rail label{display:flex;gap:14px;align-items:center}
+.rail .kicker:before{display:none}.rail svg{transform:rotate(90deg)}
+input{accent-color:var(--hot);min-width:0}
+#aperture{appearance:none;width:148px;height:22px;background:repeating-linear-gradient(to right,#838382 0 1px,transparent 1px 6px) center/100% 8px no-repeat}
+#aperture::-webkit-slider-thumb{appearance:none;width:3px;height:21px;background:var(--hot)}
+#aperture::-moz-range-thumb{border:0;border-radius:0;width:3px;height:21px;background:var(--hot)}
+#simulator{background:#0e0e11;border-top:1px solid var(--rule)}
+h2{font-size:clamp(54px,6.5vw,100px);margin:24px 0 44px}
+h3{font-size:clamp(36px,4vw,68px);margin-bottom:24px}
+.sub{color:var(--muted);max-width:47ch;font-size:15px}
+.heading{align-items:end;margin-bottom:42px}.heading h2{margin-bottom:0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs button{border-radius:6px 6px 0 0;padding:18px 6px;font-size:16px;background:#19191d}
+.tabs button[aria-pressed=true]{background:var(--bone)}
+.tabs small,.layers small{color:#ff704b}.tabs [aria-pressed=true] small{color:#b73610}
+.panel,.split{display:grid;grid-template-columns:1.1fr 1fr;gap:5vw;align-items:center}
+.panel{padding:4vw;background:#141417;border:1px solid var(--rule);min-height:480px}
+.panel>*{min-width:0}.controls,.proof{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}
+.proof{gap:20px;font-size:13px;color:#ccc}.proof a,figcaption a,footer nav a{border-bottom:1px solid var(--rule)}
+pre{background:#09090b;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d8d3c8;border-left:2px solid var(--hot)}
+.paper,#mini{background:var(--bone);color:var(--ink);padding:32px;position:relative;overflow:hidden;box-shadow:0 16px 32px #0004}
+#mini{transition:.3s;min-height:340px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #8885}
+#mini.dark{background:var(--ink);color:var(--bone)}
+#mini.compact{min-height:230px}
+#mini .display{font-size:clamp(42px,5vw,90px);position:relative;width:75%}
+#mini small{position:relative;max-width:65%}#mini:before{content:"";width:70%;aspect-ratio:1;position:absolute;top:10%;right:-33%;border-radius:50%;background:repeating-radial-gradient(ellipse,var(--hot) 0 2px,transparent 2px 5px)}
+.paper{max-width:390px;width:100%;margin:auto;transform:rotate(-2deg);font:14px var(--mono)}
+.paper h3{font-size:40px;border-bottom:1px dashed;padding-bottom:18px}
+.paper .between,.ledger .between{padding:13px 0;border-bottom:1px dotted #999}
+.scanning:after{content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--hot);box-shadow:0 0 18px 5px #e84c2299;animation:scan 1s linear forwards}
+@keyframes scan{to{top:100%}}
+.ledger,.readout{margin-top:24px;color:#ccc}.ledger b{color:var(--bone)}
+#voice{font:italic clamp(32px,3.4vw,58px)/1.12 var(--serif);overflow-wrap:anywhere}
+#erase,#query{width:100%}#query{background:var(--ink);padding:15px;border:1px solid var(--rule);border-radius:6px;margin:16px 0}
+.track{height:5px;background:#8884;overflow:hidden}.track div{height:100%;background:var(--hot)}
+#budget{transition:width .35s}#hits{max-height:360px;overflow:auto}#hits p{border-top:1px solid var(--rule);padding:18px 0}
+mark{background:#ff8964}
+#benchmarks{background:var(--bone);color:var(--ink);--hot:#c83b14;--rule:#09090b38;--muted:#595852}
+#run{background:var(--ink);color:var(--bone)}
+#watch{font:clamp(36px,4vw,68px) var(--serif);font-variant-numeric:tabular-nums}
+.lane{margin-top:28px}.lane:first-child{color:var(--hot)}
+.lane .track{height:10px;margin-top:12px}.lane:not(:first-child) .track div{background:var(--ink)}
+#matrix{margin-top:90px}#matrix .tabs button{background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;font-size:14px}
+#matrix .tabs [aria-pressed=true]{color:var(--hot);box-shadow:inset 0 -2px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;margin:22px 0}
+th,td{font:14px var(--mono);padding:18px 12px;text-align:right;border-bottom:1px solid var(--rule)}
+th:first-child,td:first-child{text-align:left;padding-left:0;font:500 16px Geist}
+th,td,th:first-child,td:first-child,.paper,.layers h3{font-variant-numeric:tabular-nums}th{font-size:12px;color:var(--muted)}.ours{color:var(--hot)}
+details{margin-top:36px;border-block:1px solid var(--rule);padding:22px 0}
+summary{font-weight:500}details p{margin-top:18px;max-width:85ch}
+.assembly{display:grid;grid-template-columns:31% 1fr;align-items:center;gap:5%}
+#stack{position:relative;aspect-ratio: .75}
+.layers>div{border-top:1px solid var(--rule);padding:26px 0;display:grid;grid-template-columns: .9fr 1.2fr;gap:20px}
+.layers h3{font:500 clamp(20px,1.85vw,34px) Geist;letter-spacing:-.04em}
+.layers small{margin-right:1.15vw}.layers p{color:#bebebb;max-width:60ch}
+#film{padding-top:0}video{width:100%;aspect-ratio:16/9;display:block;background:black}
+figcaption{padding:18px 0;color:#bbb;flex-wrap:wrap}
+footer{padding:50px var(--pad);border-top:1px solid var(--rule)}footer nav{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;margin-top:36px}
+@media(max-width:960px){
+.assembly{grid-template-columns:1fr}#stack{width:240px;justify-self:center}.assembly{gap:18px}.links{gap:16px}.strip{gap:0 6px}.strip span+span:before{margin-right:6px}.actions a{padding:12px;gap:10px}
+.panel{gap:3vw}.heading{display:block}.heading p{margin-top:22px}
 }
-* {box-sizing:border-box}
-body,h1,h2,h3,p,figure,blockquote,dl,dd,pre {margin:0}
-[hidden] {display:none !important}
-.wrap {width:min(88%,1320px); margin:auto}
-a,button,summary {
-  color:inherit; cursor:pointer; text-decoration:none;
-  transition:transform .16s var(--ease),color .16s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease);
+@media(max-width:760px){
+#menu{display:block;padding:6px 10px}header .row{gap:8px}header .row>a:first-child,.links{display:none}
+.links.open{position:absolute;display:grid;inset:56px 0 auto;background:#101013;padding:24px var(--pad);font-size:18px}
+#hero{display:flex;flex-direction:column;align-items:start;padding:98px var(--pad) 26px;min-height:100svh}
+.intro{width:100%}h1 em{font-size:1em}h1{font-size:clamp(36px,11.8vw,80px);margin:20px 0 23px}
+.actions{margin-top:22px;gap:8px}.actions a{font-size:13px;padding:12px 10px;flex:1;white-space:nowrap}
+#optic{position:relative;left:auto;top:auto;transform:none;width:min(98vw,530px);margin:auto;align-self:center;flex-shrink:0;margin-inline:-5vw}
+.rail{position:static;width:100%;justify-content:center}.rail a,.cross{display:none}
+main>section{padding-block:70px}.panel,.layers>div{grid-template-columns:1fr;gap:26px}
+.panel{padding:26px 16px}.tabs{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:14px;padding:13px 2px;gap:6px}
+.layers h3{margin:0}.layers small{margin-right:20px}.lane .between{gap:5px;flex-wrap:wrap}
+footer .between{align-items:start;flex-direction:column}.paper,#mini{padding:22px}#mini{min-height:270px}
 }
-button {font:inherit; font-variant-numeric:inherit; background:none; border:none; padding:0}
-:focus-visible {outline:2px solid var(--ink); outline-offset:4px}
-img {display:block; width:100%; height:auto}
-code,small,figcaption,pre,dd,.mono {font:400 13px/1.6 var(--mono); font-variant-numeric:inherit}
-small,figcaption {color:var(--muted)}
-p {color:var(--secondary)}
-h1,h2,h3 {font-weight:500; letter-spacing:-.03em; line-height:1.1}
-h2 {font-size:clamp(32px,3.6vw,52px); margin-bottom:40px}
-h3 {font-size:24px}
-header {position:sticky; top:0; z-index:5; background:rgb(11 11 10 / 88%); backdrop-filter:blur(16px); border-bottom:1px solid var(--line)}
-nav,.brand,.links,.actions,.row,footer .wrap {display:flex; align-items:center; gap:24px}
-nav {height:59px; justify-content:space-between; font-size:14px}
-.brand {gap:8px; font-size:20px; font-weight:600; letter-spacing:-.03em; color:var(--paper)}
-.brand small {letter-spacing:0}
-.links {position:absolute; left:50%; transform:translateX(-50%); gap:32px; color:var(--secondary)}
-.actions {gap:12px; flex-wrap:wrap}
-.btn {display:inline-flex; justify-content:center; align-items:center; gap:12px; background:var(--paper); color:var(--page); font-size:14px; font-weight:500; padding:0 20px; min-height:48px; border-radius:8px; border:1px solid transparent}
-.secondary {background:var(--raised); color:var(--paper); border-color:var(--line)}
-nav .btn {min-height:36px; padding:0 16px}
-#toggle,.mobile {display:none}
-.scene {background:var(--deep); position:relative; isolation:isolate}
-.optics {position:absolute; z-index:-1; right:max(0px,50% - 820px); top:0; width:min(90%,1480px); height:100%; object-fit:cover; object-position:right center;
-  mask-image:linear-gradient(to right,transparent,#000 38%,#000 96%,transparent),linear-gradient(transparent,#000 16%,#000 82%,transparent),radial-gradient(ellipse 74% 78% at 70% 50%,#000 52%,transparent);
-  mask-composite:intersect}
-.intro {min-height:clamp(560px,44vw,720px); display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:48px 0}
-h1 {font-size:min(4.45vw,64px); line-height:1.03}
-.intro p {margin:24px 0 32px; font-size:18px; max-width:min(440px,43vw)}
-.studio {position:relative; isolation:isolate}
-.studio::before {content:""; position:absolute; inset:0 0 76%; background:var(--deep); z-index:-1}
-.window {background:var(--stage); border:1px solid rgba(239,233,222,.10); border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 24px 64px #0006; overflow:hidden}
-.window::before {content:""; display:block; margin:12px 16px; width:8px; height:8px; border-radius:50%; background:#3F3B36; box-shadow:16px 0 #3F3B36,32px 0 #3F3B36}
-.window img {border-top:1px solid var(--line)}
-figcaption {text-align:center; padding-top:20px}
-section.wrap {padding:96px 0}
-section + section,footer {border-top:1px solid var(--line)}
-.tabs {display:flex; gap:32px; box-shadow:inset 0 -1px var(--line); margin-bottom:40px}
-.tabs button {padding:12px 0; color:var(--secondary); border-bottom:2px solid transparent}
-.tabs [aria-selected=true] {color:var(--paper); border-color:var(--accent)}
-.split,.comparison {display:grid; grid-template-columns:1fr 1.15fr; gap:8%; align-items:center}
-.split {min-height:320px}
-.split p {max-width:44ch; margin:16px 0}
-.stat {font-size:clamp(44px,5vw,72px); line-height:1.1; letter-spacing:-.05em; margin-bottom:8px}
-.textlink {display:inline-block; color:var(--ink); text-decoration:underline; text-underline-offset:4px; text-decoration-color:rgb(232 125 85 / 40%)}
-.files {margin-top:16px; display:flex; gap:20px; color:var(--secondary)}
-.stage {background:var(--stage); border:1px solid var(--line); padding:32px; border-radius:12px; min-width:0}
-pre,blockquote {white-space:pre-wrap; overflow-wrap:anywhere; margin-top:16px}
-em {font-style:normal; color:var(--ink)}
-dl div,.line {display:flex; align-items:baseline; justify-content:space-between; gap:12px}
-dl div,.sample {padding:16px 0; border-bottom:1px solid var(--line)}
-dl div:last-child,.sample:last-child {border:0; padding-bottom:0}
-dd {font-size:16px; text-align:right}
-.comparison {grid-template-columns:2fr 1fr; gap:6%}
-.chart {min-width:0}
-.axis {display:flex; justify-content:space-between; color:var(--muted); margin-top:20px}
-.track {height:16px; margin-top:8px; display:grid; grid-template-columns:repeat(4,1fr); border-right:1px solid var(--line)}
-.track i {grid-row:1; border-left:1px solid var(--line)}
-.track i:nth-child(1) {grid-column:1}
-.track i:nth-child(2) {grid-column:2}
-.track i:nth-child(3) {grid-column:3}
-.track i:nth-child(4) {grid-column:4}
-.track b {grid-area:1/1/2/5; background:var(--bar); transform-origin:left; transform:scaleX(var(--value)); transition:transform .28s var(--ease); border-radius:0 3px 3px 0}
-.bar {margin-bottom:24px}
-.bar small {margin-left:8px}
-.facts div {padding:24px 0}
-.facts div+div {border-top:1px solid var(--line)}
-.facts h3 {font-size:clamp(24px,2.3vw,36px); margin-bottom:8px}
-details {margin-top:40px; border-block:1px solid var(--line)}
-summary {padding:20px 0}
-details p {margin:0 0 20px; max-width:88ch; overflow-wrap:anywhere}
-details h3 {margin:28px 0 12px; font-size:20px}
-.pipeline {display:grid; grid-template-columns:repeat(4,1fr)}
-.pipeline article {padding:0 24px; border-left:1px solid var(--line)}
-.pipeline article:first-child {padding-left:0; border:none}
-.pipeline h3 {font-size:20px; margin-bottom:16px}
-.pipeline small {color:var(--ink)}
-.cinema {position:relative; border-radius:14px; overflow:hidden; background:var(--deep)}
-.cinema img {aspect-ratio:16/9; object-fit:cover}
-.overlay {position:absolute; inset:auto 5% 11%; max-width:34%}
-.overlay h3 {font-size:clamp(30px,3.6vw,56px); margin-bottom:12px}
-.overlay p {max-width:36ch}
-.master {margin-top:24px; justify-content:space-between; flex-wrap:wrap; overflow-wrap:anywhere}
-footer {background:var(--deep); font-size:14px; color:var(--secondary)}
-footer .wrap {padding:48px 0; flex-wrap:wrap; justify-content:space-between}
-footer .row {flex-wrap:wrap; gap:16px}
-@media (hover:hover) and (pointer:fine) {
-  a:hover,summary:hover,.tabs button:hover {color:var(--paper)}
-  .btn:hover {background-color:white; color:var(--page)}
-  .secondary:hover,#toggle:hover {background-color:#302e2a; color:var(--paper)}
-}
-.btn:active,button:active,summary:active {transform:scale(.97)}
-@media (max-width:1000px) {
-  .pipeline {grid-template-columns:1fr 1fr; row-gap:32px}
-  .pipeline article:nth-child(odd) {border:none; padding-left:0}
-  .tabs {gap:20px; font-size:14px}
-  .split,.comparison {gap:4%}
-  .stage {padding:20px}
-  .links {gap:16px}
-  .intro {min-height:480px}
-  .optics {object-fit:contain; width:92%; background:var(--deep); mask-image:linear-gradient(to right, transparent,#000 38%,#000 96%,transparent),radial-gradient(ellipse 70% 45% at 70% 50%,#000 54%,transparent)}
-  .intro p {font-size:16px}
-  .btn {padding:0 12px}
-}
-@media (max-width:880px) {
-  #toggle {display:grid; place-items:center; width:40px; height:40px; border-radius:8px}
-  nav .row {gap:8px}
-  .desktop,.links {display:none}
-  .mobile {display:block}
-  .links.open {display:grid; top:60px; width:100%; background:var(--deep); padding:12px 6% 24px; gap:0; border-bottom:1px solid var(--line)}
-  .links a {padding:12px 0}
-  .split,.comparison {grid-template-columns:100%; gap:32px}
-  .facts {display:grid; grid-template-columns:repeat(3,1fr); gap:20px}
-  .facts div+div {border:none}
-  .tabs {display:grid; grid-template-columns:1fr 1fr; gap:0 12px}
-  .tabs button {text-align:left}
-}
-@media (max-width:760px) {
-  .wrap {width:90%}
-  .intro .actions {width:100%}
-  .intro {padding:56px 0 0; min-height:0}
-  h1 {font-size:clamp(28px,9.2vw,38px)}
-  .intro p {max-width:440px; margin:20px 0 24px}
-  .optics {position:relative; width:100%; height:88vw; object-fit:cover; object-position:96% center; mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
-  .scene {display:flex; flex-direction:column-reverse}
-  .studio .window::before {margin:8px 12px; width:6px; height:6px}
-  section.wrap {padding:60px 0}
-  h2,.tabs {margin-bottom:24px}
-  .facts,.pipeline {display:block}
-  .facts div+div {border-top:1px solid var(--line)}
-  .pipeline article {padding:0; border:none}
-  .pipeline article+article {margin-top:32px}
-  .pipeline h3 {margin-bottom:8px}
-  .overlay {position:static; max-width:none; padding:20px}
-  .overlay h3 {margin-bottom:8px}
-  .bar small {display:block; margin:0}
-  .line {font-size:14px}
-  .actions {gap:8px}
-  .line code {white-space:nowrap}
-  .actions .btn {font-size:13px; padding:0 10px; min-height:44px}
-  .brand {font-size:18px; gap:4px}
-  nav .btn {padding:0 12px; font-size:13px}
-  figcaption,.tabs button {font-size:12px}
-}
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after {transition:none}
-  .btn:active,button:active,summary:active {transform:none}
-}
+@media(max-width:380px){.actions{flex-direction:column;align-items:stretch}.strip{font-size:10px}.brand{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*,html{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 </style>
 </head>
-<body id="top">
+<body>
 <header>
-  <nav class="wrap" aria-label="Main">
-    <a class="brand" href="#top"><svg viewBox="0 0 32 32"
-  width="32"
-  height="32"
-  fill="none"
-  xmlns="http://www.w3.org/2000/svg"
-  aria-hidden="true"
->
-  <path
-    d="M2.5 21.5C5.5 21.5 7.2 19.8 8.8 17.5L10.6 18.9C8.6 21.8 6.2 23.8 2.5 23.8V21.5Z"
-    fill="currentColor"
-    opacity="0.55"
-  />
-  <path
-    d="M9.6 15.8C11.4 13.4 13.4 11.8 15.6 11.0L13.2 17.4L9.8 24.0H7.1L10.8 17.2L9.6 15.8Z"
-    fill="currentColor"
-  />
-  <path
-    d="M16.9 10.6C18.6 10.2 20.3 10.1 21.9 10.3L19.2 16.7C17.6 16.6 16.1 16.8 14.6 17.2L16.9 10.6Z"
-    fill="currentColor"
-  />
-  <path
-    d="M23.2 10.5L25.0 9.0L25.8 10.6L29.5 12.2L26.8 14.4L23.6 13.9L22.0 16.9L26.4 24.0H23.4L19.8 17.6L23.2 10.5Z"
-    fill="currentColor"
-  />
-  <circle cx="25.8" cy="11.9" r="1.05" fill="var(--accent, #D9643A)" />
-</svg> Linsang <small>v1.0</small></a>
-    <div id="menu" class="links">
-      <a href="#lenses">Lenses</a><a href="#benchmarks">Benchmarks</a>
-      <a href="#architecture">Architecture</a><a href="#film">Film</a>
-      <a class="mobile" href="https://github.com/Twarga/linsang">GitHub</a>
-    </div>
-    <div class="row">
-      <a class="desktop" href="https://github.com/Twarga/linsang">GitHub</a>
-      <a class="btn" href="https://github.com/Twarga/linsang">Get source</a>
-      <button id="toggle" aria-label="Navigation menu" aria-expanded="false" aria-controls="menu">
-        <svg width="20" height="20" aria-hidden="true"><path d="M1 7H19M1 13H19" stroke="currentColor" stroke-width="1.5"/></svg>
-      </button>
-    </div>
-  </nav>
+<a class="brand" href="#hero"><svg aria-hidden="true" width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#F5F2EB">
+  <g fill="none" stroke="#F5F2EB" stroke-width="7">
+    <path transform="rotate(0 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(120 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(240 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+  </g>
+  <path fill-rule="evenodd" d="M32 11a21 21 0 1 1 0 42 21 21 0 1 1 0-42Zm0 2Q17 32 32 51q15-19 0-38Z"/>
+  <circle cx="32" cy="4" r="4" fill="#E84C22"/>
+</svg>
+Linsang</a>
+<nav class="links" id="nav"><a href="#simulator">Simulator</a><a href="#benchmarks">Race</a><a href="#architecture">Architecture</a><a href="#film">Film</a></nav>
+<div class="row"><a href="https://github.com/Twarga/linsang">GitHub ↗</a><a class="btn primary" href="https://github.com/Twarga/linsang/archive/refs/heads/main.zip">Get source</a><button id="menu" aria-expanded="false" aria-controls="nav">Menu</button></div>
 </header>
 <main>
-  <div class="scene">
-    <img class="optics" src="assets/hero-optics.webp" width="1600" height="900" fetchpriority="high" alt="">
-    <div class="intro wrap">
-      <h1>One 1 GB brain.<br>Snap-on intelligence.</h1>
-      <p>Keep LiquidAI/LFM3-1.7B resident in 1,252 MiB of laptop RAM and swap verified .lnsg cartridges in milliseconds. Pure Rust, zero cloud lock-in, open provenance.</p>
-      <div class="actions">
-        <a class="btn" href="#benchmarks">Explore benchmarks</a>
-        <a class="btn secondary" href="#film">Watch launch film</a>
-      </div>
-    </div>
-  </div>
-  <figure class="studio">
-    <div class="wrap window"><img src="assets/studio-preview.webp" width="1440" height="900" alt="Linsang Studio showing SiteForge’s page brief, editable document blocks and desktop preview"></div>
-    <figcaption class="wrap">Linsang Studio v1.0 · 3.4 MB Tauri binary · &lt; 45 MB UI RAM · 1,252 MiB daemon RSS</figcaption>
-  </figure>
-
-  <section class="wrap" id="lenses">
-    <h2>Interchangeable lenses</h2>
-    <div class="tabs" role="tablist" aria-label="Lenses">
-      <button role="tab" aria-selected="true" aria-controls="siteforge" id="site-tab">35mm · SiteForge</button>
-      <button role="tab" aria-selected="false" aria-controls="docvault" id="doc-tab">50mm · DocVault</button>
-      <button role="tab" aria-selected="false" aria-controls="humanvoice" id="voice-tab">85mm · HumanVoice</button>
-      <button role="tab" aria-selected="false" aria-controls="microindex" id="kb-tab">KB · MicroIndex</button>
-    </div>
-    <div class="split" id="siteforge" role="tabpanel" aria-labelledby="site-tab" tabindex="0">
-      <div>
-        <div class="stat">94.0%</div><h3>SiteForge 50</h3>
-        <p>SiteForge built 29/30 pages and applied 18/20 edits. On patches, it passed 90.0% against Gemma-4-12B’s 40.0%.</p>
-        <a class="textlink" href="siteforge_generated.html">Inspect unmodified 1.7B SiteForge.lnsg page</a>
-        <div class="files mono"><a href="site_doc.json">Site JSON</a><a href="generation_trace.json">Trace JSON</a></div>
-      </div>
-      <div class="stage">
-        <small>DeltaLock · rev 0 → rev 1 · headline diff</small>
-        <pre>{
-  "op": "update",
-  "target_id": "blk_hero_01",
-  "fields": {
-    <em>"headline": "One 1 GB brain with snap-on lenses"</em>
-  }
-}</pre>
-      </div>
-    </div>
-    <div class="split" id="docvault" role="tabpanel" aria-labelledby="doc-tab" tabindex="0" hidden>
-      <div>
-        <div class="stat">98.0%</div><h3>DocVault 200</h3>
-        <p>DocVault passed 40/40 contracts and 100/100 invoices. On receipts, it passed 56/60 against Gemma-4-12B’s 14/60.</p>
-        <p>The Rust verifier checks totals in integer cents.</p>
-      </div>
-      <div class="stage">
-        <small>Invoice · fixed-point example</small>
-        <dl><div><dt>Line items</dt><dd>Σ cents</dd></div><div><dt>Tax</dt><dd>+ tax cents</dd></div>
-        <div><dt>Invoice total</dt><dd>− billed cents</dd></div><div><dt>Reconciliation</dt><dd><em>0¢ drift</em></dd></div></dl>
-      </div>
-    </div>
-    <div class="split" id="humanvoice" role="tabpanel" aria-labelledby="voice-tab" tabindex="0" hidden>
-      <div>
-        <div class="stat">93.0%</div><h3>HumanVoice clean pass</h3>
-        <p>With 0 closed-LLM training rows, v2-clean averaged 0.00 hashtags, emojis, em dashes and thinking leaks. HumanPulse scored it above raw LFM3 in 96.2% of strict53 comparisons.</p>
-      </div>
-      <div class="stage">
-        <small>Illustrative edit</small>
-        <div class="sample"><small>Raw</small><p>We are pleased to announce the availability of offline invoice verification. #ProductUpdate</p></div>
-        <div class="sample"><small>Clean</small><div>You can now check invoices offline.</div></div>
-      </div>
-    </div>
-    <div class="split" id="microindex" role="tabpanel" aria-labelledby="kb-tab" tabindex="0" hidden>
-      <div>
-        <div class="stat">4.64 ms</div><h3>MicroIndex p95 lookup</h3>
-        <p>Retrieve passages with source references from a local knowledge pack. MicroIndex used &lt; 2 MB of RAM and needs no ONNX runtime.</p>
-      </div>
-      <div class="stage">
-        <small>How does ZeroPack verify a cartridge?</small>
-        <blockquote>“<code>section_blake3</code> verifies every section at install time”</blockquote>
-        <p><a class="textlink mono" href="https://github.com/Twarga/linsang/blob/main/docs/ARCHITECTURE.md">Architecture §4.1</a></p>
-        <dl><div><dt>Token budget</dt><dd>225 / 450</dd></div></dl>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap" id="benchmarks">
-    <h2>Benchmarks</h2>
-    <div class="tabs" role="tablist" aria-label="Benchmark metric">
-      <button role="tab" id="docs" aria-selected="true" aria-controls="plot">DocVault 200</button>
-      <button role="tab" id="patch" aria-selected="false" aria-controls="plot">SiteForge Patch</button>
-      <button role="tab" id="clean" aria-selected="false" aria-controls="plot">HumanVoice Clean</button>
-      <button role="tab" id="speed" aria-selected="false" aria-controls="plot">CPU Speed</button>
-    </div>
-    <div class="comparison">
-      <div class="chart" id="plot" role="tabpanel" aria-labelledby="docs" tabindex="0">
-        <div id="bars"></div>
-        <div class="axis mono" aria-hidden="true"></div>
-        <p id="unit" class="mono"></p>
-      </div>
-      <div class="facts">
-        <div><h3>1.7B vs 12B–14.8B</h3><p>Model sizes in the T4 comparison</p></div>
-        <div><h3>6.5×–7.5×</h3><p>Faster on DocVault than Qwen and Gemma on the same T4</p></div>
-        <div><h3>100% open provenance</h3><p>Trace the base weights, adapters and verifier code in the <a class="textlink" href="https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md">model card</a>.</p></div>
-      </div>
-    </div>
-    <details>
-      <summary>Methodology, full results and limitations</summary>
-      <h3>What the T4 comparison measures</h3>
-      <p>We tested the adapted Linsang system against zero-shot models in 4-bit NF4 on a Colab Tesla T4 with 14.6 GB VRAM. Rivals ran without grammar constraints. Parameter counts come from Hugging Face safetensors.total. The comparison includes the effect of tooling and task-specific training.</p>
-      <p>thinkingmachines/Inkling-2-Mini (26.39B) and Qwen/Qwen4-35B-A3B (56.82B) exceeded T4 memory. We skipped both because A100, G4 and L4 hardware was unavailable.</p>
-      <h3>DocVault 200</h3>
-      <p>Linsang passed 196/200 (98.0%, 1.22 s). google/gemma-4-12B-it passed 153/200 (76.5%, 9.14 s), Qwen/Qwen3-14B passed 120/200 (60.0%, 7.91 s) and raw LFM3-1.7B passed 113/200 (56.5%, 0.96 s). Receipt passes were 56/60, 14/60, 21/60 and 0/60 respectively.</p>
-      <p>In a separate Q4_K_M CPU check, 1/15 receipts drifted by 20 cents. The Rust verifier caught the discrepancy.</p>
-      <h3>SiteForge 50</h3>
-      <p>Rivals did not receive the full Rust struct definitions for generation. All models received the full DeltaLock operation schema for patches. The chart isolates patches.</p>
-      <p>Linsang passed 47/50 (94.0%), with 29/30 generations and 18/20 patches. Rivals each generated 0/30 valid pages. Gemma passed 8/50 (16.0%, 8/20 patches), Qwen 6/50 (12.0%, 6/20) and raw LFM3 2/50 (4.0%, 2/20).</p>
-      <h3>HumanVoice 71</h3>
-      <p>We excluded 669 ai_opus_* rows from v2-clean, leaving zero closed-LLM training rows. Clean pass measures formatting. HumanPulse v2-clean is an automated classifier. Its scores do not establish human authorship or reader preference.</p>
-      <p>Mean p_human (all71 / strict53) was 0.773 / 0.850 for real human writing, 0.687 / 0.688 for Gemma, 0.656 / 0.624 for Linsang v2-clean, 0.581 / 0.538 for Qwen and 0.042 / 0.034 for raw LFM3. Linsang’s automated win rates against raw were 95.8% / 96.2%.</p>
-      <h3>Local CPU run</h3>
-      <p>The tlab Intel i7-10610U used 0 GPUs. CPU Speed shows raw decode throughput. Linsang’s idle daemon used 1,252 MiB RSS and reached 1,313 MiB peak VmHWM during the SiteForge build.</p>
-      <p>SiteForge.lnsg generated 918 tokens at 14.18 tok/s for rev 0 and scored 1.00. The rev 1 natural-language edit recorded prefix_freeze_hit: true and 19.7% TokenJump. Verified patches at rev 3–4 took 1.3–2.1 ms.</p>
-      <p>PrefixFreeze cut SiteForge time from 6,287 ms to 1,956 ms (3.21×) and DocVault from 9,962 ms to 3,934 ms (2.53×).</p>
-      <h3>Verification boundaries</h3>
-      <p>truth_probe is disabled after scoring 0.5268 AUROC. A passing structural check cannot guarantee factual accuracy. The Codex Astra Scalpel #3c security audit reported 0 critical, 0 high and 0 medium findings, with 3 low findings deferred.</p>
-    </details>
-  </section>
-
-  <section class="wrap" id="architecture">
-    <h2>Architecture</h2>
-    <div class="pipeline">
-      <article><h3><small>01 ·</small> ZeroPack</h3><p>Verify each immutable .lnsg cartridge at install. Each lens carries a 30.74 MiB f16 GGUF adapter.</p></article>
-      <article><h3><small>02 ·</small> LFM3-1.7B</h3><p>Keep LiquidAI/LFM3-1.7B Q4_K_M resident as lenses change. The base weights occupy 1,048.7 MiB (1.05 GB).</p></article>
-      <article><h3><small>03 ·</small> route_probe</h3><p>The 20,587 B router picked the right lens for 10/10 unseen prompts. Minimum confidence was 0.9763.</p></article>
-      <article><h3><small>04 ·</small> Rust + DeltaLock</h3><p>Deterministic Rust verifiers check the output. DeltaLock applies edits in order and rejects stale revisions.</p></article>
-    </div>
-  </section>
-
-  <section class="wrap" id="film">
-    <h2>Launch film</h2>
-    <div class="cinema">
-      <img src="assets/film-poster.webp" onerror="this.onerror=null;this.src='assets/hero-optics.webp'" loading="lazy" width="1920" height="1080" alt="">
-      <div class="overlay">
-        <h3>1 Gigabyte.</h3>
-        <p class="mono">62s · 1920×1080 · 60 FPS · Deterministic Chromium + procedural score</p>
-      </div>
-    </div>
-    <div class="row master">
-      <p class="mono">Launch film master (film/out/linsang_1gb_1080p60.mp4)</p>
-      <div class="actions"><a class="textlink" href="https://github.com/Twarga/linsang/tree/main/film">Film source</a><a class="btn secondary" href="siteforge_generated.html">SiteForge page</a></div>
-    </div>
-  </section>
+<section id="hero">
+<span class="cross"></span><span class="cross right"></span><span class="cross low"></span><span class="cross low right"></span>
+<div class="intro">
+<div class="kicker">Twarga AI Labs &nbsp; / &nbsp; Linsang v1.0</div>
+<h1>One gigabyte.<em>Everything else is lens.</em></h1>
+<div class="strip"><span>LFM3-1.7B</span><span>1,252 MiB RSS</span><span>0 GPU</span><span>18.35 tok/s</span></div>
+<div class="actions"><a class="btn primary" href="#simulator">Try live simulator <svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg></a><a class="btn" href="#film"><i class="play"></i>Watch 60 FPS film</a></div>
+</div>
+<div id="optic" role="img" aria-label="Machined Linsang bayonet with an adjustable optical iris"><canvas id="fallback"></canvas></div>
+<div class="rail between"><a class="kicker" href="#simulator"><svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg> Scroll to explore</a>
+<label class="kicker">Aperture <input type="range" id="aperture" value="36" aria-label="Lens aperture"></label></div>
+</section>
+<section id="simulator">
+<div class="kicker">01 / Lens simulator</div>
+<div class="between heading"><h2>Switch the <em>lens.</em></h2><p class="sub">One local model takes interchangeable .lnsg cartridges. Try their controls with sample data in your browser. No model download or inference runs here.</p></div>
+<div class="tabs" id="lenses"><button aria-pressed="true"><small>01</small>SiteForge</button><button aria-pressed="false"><small>02</small>DocVault</button><button aria-pressed="false"><small>03</small>HumanVoice</button><button aria-pressed="false"><small>04</small>MicroIndex</button></div>
+<div class="panel">
+<div id="mini"><small>Field notes &nbsp; / &nbsp; Twarga</small><div id="headline" class="display">Light in motion.</div><small id="subhead">Optical studies in natural light</small></div>
+<div><h3>Patch a page.</h3><p class="sub">DeltaLock applies each edit to a specific revision.</p>
+<div class="controls" id="patch"><button>Change headline</button><button>Flip to Obsidian</button><button>Compact hero</button><button disabled>Undo</button></div>
+<pre id="diff" aria-live="polite">{"base_revision": 0, "ops": []}</pre>
+<div class="proof"><a href="siteforge_generated.html">Original 1.7B output ↗</a><a href="site_doc.json">Site JSON</a><a href="generation_trace.json">Trace JSON</a></div></div></div>
+<div class="panel" hidden>
+<div class="paper" id="slip"></div>
+<div><h3>Check the cents.</h3>
+<div class="controls" id="docs"><button aria-pressed="true">Invoice</button><button>POS Receipt</button><button>Contract</button></div>
+<button class="primary" id="scan">Scan document <svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg></button>
+<div id="ledger" class="ledger mono" aria-live="polite"></div>
+<p class="sub">DocVault 200 · 98.0% vs 76.5% Gemma-4-12B</p></div></div>
+<div class="panel" hidden>
+<div id="voice"></div>
+<div><h3>Slop eraser</h3><div class="between"><button id="raw">0% raw</button><button id="clean">100% v2-clean</button></div>
+<input id="erase" aria-label="Slop eraser" type="range" value="0">
+<div class="mono readout">Tags / emoji / em dashes / think leaks<br><span id="counts"></span><br>HumanPulse · <span id="pulse"></span></div>
+<p class="sub">Endpoint scores are measured means. Intermediate scores illustrate the transition. v2-clean won 96.2% against raw on strict53, with 0 closed-LLM rows.</p></div></div>
+<div class="panel" hidden>
+<div><h3>Search the spec.</h3><label class="mono" for="query">ZeroPack / LNSG-SPEC v1.0-rc2</label><input type="search" id="query" placeholder="Try header, payload or digest">
+<div class="mono between"><span>Sample budget</span><span id="tokens"></span></div><div class="track"><div id="budget"></div></div>
+<p class="readout sub">MicroIndex on tlab · 4.64 ms p95 · &lt; 2 MB RAM · zero ONNX. This demo filters excerpts locally and estimates token use.</p></div>
+<div id="hits" aria-live="polite"></div></div>
+</section>
+<section id="benchmarks">
+<div class="kicker">02 / Benchmarks</div>
+<div class="between heading"><h2>Race the <em>clock.</em></h2><p class="sub">DocVault 200 on a Tesla T4. Replay the measured generation times at real speed alongside each model’s pass rate.</p></div>
+<div class="between"><button id="run">Run live race <svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg></button><output id="watch">0.00 s</output></div>
+<div id="lanes"></div>
+<div id="matrix"><h3>Benchmarks</h3>
+<div class="tabs" id="metrics"><button aria-pressed="true">DocVault 200</button><button>SiteForge Patch</button><button>HumanVoice 71</button><button>tlab CPU Speed</button></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Benchmark results"><table id="results"></table></div><p class="sub" id="note"></p></div>
+<details><summary>Methodology &amp; honest limitations</summary>
+<p>Colab used a Tesla T4 with 14.6 GB VRAM. Parameter counts come from Hugging Face safetensors.total. Zero-shot rivals google/gemma-4-12B-it (11.96B) and Qwen/Qwen3-14B (14.77B) ran in 4-bit NF4 without grammar constraints. Linsang uses task-specific lenses and Rust verification.</p>
+<p>SiteForge generation prompts for rivals omitted full Rust struct definitions. Patch prompts supplied the full DeltaLock operation schema. Patch and generation results are reported separately.</p>
+<p>HumanVoice v2-clean excludes 669 ai_opus_* rows and has zero closed-LLM rows. Gemma led clean pass at 100.0% versus Linsang at 93.0%. HumanPulse is an automated estimate, not a human preference study. Real human means were 0.773 / 0.850 on all71 / strict53. Linsang won 95.8% / 96.2% against raw.</p>
+<p>thinkingmachines/Inkling-2-Mini (26.39B) and Qwen/Qwen4-35B-A3B (56.82B) were skipped on the T4. A100, G4 and L4 were unavailable.</p>
+<p>CPU results use tlab, an Intel i7-10610U with 0 GPU and Q4_K_M weights. Rust flagged a 20-cent drift on 1/15 CPU receipts immediately. The truth_probe is disabled at 0.5268 AUROC.</p>
+</details>
+</section>
+<section id="architecture"><div class="kicker">03 / Architecture</div><h2>Inside the <em>mount.</em></h2>
+<div class="assembly"><div id="stack" aria-hidden="true"></div><div class="layers">
+<div><h3><small>01</small>ZeroPack</h3><p>Each immutable .lnsg cartridge carries aligned sections with checked boundaries and integrity digests. Each f16 GGUF LoRA adds 30.74 MiB.</p></div>
+<div><h3><small>02</small>LFM3-1.7B</h3><p>LiquidAI/LFM3-1.7B Q4_K_M · 1,048.7 MiB (1.05 GB) · LFM Open License v1.0. The local daemon keeps one base resident across lens changes.</p></div>
+<div><h3><small>03</small>route_probe</h3><p>A 20.6 KB probe selects a lens. It routed 10/10 unseen examples correctly with 0.9763 minimum confidence.</p></div>
+<div><h3><small>04</small>Rust + DeltaLock</h3><p>Pure Rust verifiers check structured output before committing changes. Failed patches roll back. The audit found 0 critical, 0 high and 0 medium issues, with 3 low deferred.</p></div>
+</div></div>
+<details><summary>tlab / Memory and throughput</summary><p>Idle RSS 1,252 MiB · peak HWM 1,313 MiB. Base 1,049 MiB, KV 172 MiB, LoRA 31 MiB.</p><p>Raw generation 18.35 tok/s · SiteForge 14.18 tok/s. PrefixFreeze cut the measured time from 6,287 ms to 1,956 ms (3.21×).</p></details></section>
+<section id="film"><div class="kicker">04 / Launch film</div><h2>One <em>gigabyte.</em></h2>
+<figure><video controls playsinline preload="metadata" poster="assets/film-poster.webp" src="../film/out/linsang_1gb_1080p60.mp4"></video>
+<figcaption class="between mono">60.0s · 1920×1080 · 60 FPS · Three.js + procedural 118 BPM score <span class="row"><a href="https://github.com/Twarga/linsang/tree/main/film">Film source ↗</a><a href="../film/out/linsang_1gb_vertical60.mp4">9:16 cut ↗</a></span></figcaption></figure></section>
 </main>
-<footer>
-  <div class="wrap">
-    <div class="row">
-      <a class="brand" href="#top"><svg viewBox="0 0 32 32"
-  width="32"
-  height="32"
-  fill="none"
-  xmlns="http://www.w3.org/2000/svg"
-  aria-hidden="true"
->
-  <path
-    d="M2.5 21.5C5.5 21.5 7.2 19.8 8.8 17.5L10.6 18.9C8.6 21.8 6.2 23.8 2.5 23.8V21.5Z"
-    fill="currentColor"
-    opacity="0.55"
-  />
-  <path
-    d="M9.6 15.8C11.4 13.4 13.4 11.8 15.6 11.0L13.2 17.4L9.8 24.0H7.1L10.8 17.2L9.6 15.8Z"
-    fill="currentColor"
-  />
-  <path
-    d="M16.9 10.6C18.6 10.2 20.3 10.1 21.9 10.3L19.2 16.7C17.6 16.6 16.1 16.8 14.6 17.2L16.9 10.6Z"
-    fill="currentColor"
-  />
-  <path
-    d="M23.2 10.5L25.0 9.0L25.8 10.6L29.5 12.2L26.8 14.4L23.6 13.9L22.0 16.9L26.4 24.0H23.4L19.8 17.6L23.2 10.5Z"
-    fill="currentColor"
-  />
-  <circle cx="25.8" cy="11.9" r="1.05" fill="var(--accent, #D9643A)" />
-</svg> Linsang</a>
-      <span>Twarga AI Labs · MIT OR Apache-2.0</span>
-    </div>
-    <div class="row">
-      <a href="https://github.com/Twarga/linsang">GitHub</a>
-      <a href="https://github.com/Twarga/linsang/blob/main/docs/TECHNICAL_REPORT.md">Technical Report</a>
-      <a href="https://github.com/Twarga/linsang/blob/main/docs/SECURITY_AUDIT_V1.md">Security Audit</a>
-      <a href="https://github.com/Twarga/linsang/blob/main/docs/HF_MODEL_CARD.md">Model Card</a>
-      <a href="siteforge_generated.html">Raw 1.7B SiteForge Proof</a>
-      <a href="generation_trace.json">Trace JSON</a>
-    </div>
-    <small>Code and LoRAs · MIT OR Apache-2.0 &nbsp; / &nbsp; Base weights · LFM Open License v1.0</small>
-  </div>
-</footer>
-<script>
-const menu = document.querySelector('#menu');
-const toggle = document.querySelector('#toggle');
-function setMenu(open) {
-  menu.classList.toggle('open', open);
-  toggle.setAttribute('aria-expanded', String(open));
+<footer><div class="between"><a href="#hero" class="brand"><svg aria-hidden="true" width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#F5F2EB">
+  <g fill="none" stroke="#F5F2EB" stroke-width="7">
+    <path transform="rotate(0 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(120 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+    <path transform="rotate(240 32 32)" d="M9.07 16.52a28 28 0 0 1 45.86 0"/>
+  </g>
+  <path fill-rule="evenodd" d="M32 11a21 21 0 1 1 0 42 21 21 0 1 1 0-42Zm0 2Q17 32 32 51q15-19 0-38Z"/>
+  <circle cx="32" cy="4" r="4" fill="#E84C22"/>
+</svg>
+Linsang v1.0 · Twarga AI Labs</a><span class="mono">Code &amp; LoRAs · MIT OR Apache-2.0</span></div>
+<nav><a href="https://github.com/Twarga/linsang">GitHub</a><a href="../docs/BRAND.md">Brand Spec</a><a href="../docs/TECHNICAL_REPORT.md">Technical Report</a><a href="../docs/SECURITY_AUDIT_V1.md">Security Audit</a><a href="../docs/HF_MODEL_CARD.md">Model Card</a><a href="siteforge_generated.html">1.7B SiteForge Proof</a><a href="generation_trace.json">Trace JSON</a></nav></footer>
+<script type="module">
+const $=s=>document.querySelector(s), reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function tabs(selector,action){
+  const buttons=[...$(selector).children]
+  buttons.forEach((b,i)=>b.onclick=()=>{
+    buttons.forEach(t=>t.setAttribute('aria-pressed',t===b))
+    action(i,b)
+  })
 }
-toggle.onclick = () => {
-  setMenu(!menu.classList.contains('open'));
-  if (menu.classList.contains('open')) menu.firstElementChild.focus();
-};
-document.addEventListener('click', event => {
-  if (!toggle.contains(event.target)) setMenu(false);
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menu.classList.contains('open')) {
-    setMenu(false);
-    toggle.focus();
+function menu(open){
+  $('#nav').classList.toggle('open',open)
+  $('#menu').setAttribute('aria-expanded',open)
+}
+$('#menu').onclick=()=>menu(!$('#nav').classList.contains('open'))
+$('header').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
+tabs('#lenses',i=>document.querySelectorAll('.panel').forEach((p,j)=>p.hidden=i!==j))
+
+const edits=[], buttons=$('#patch').children
+let rev=0, page={headline:'Light in motion.',mode:'light',compact:false}
+Array.from(buttons).forEach((button,i)=>button.onclick=()=>{
+  const old=page
+  if(i===3)page=edits.pop()
+  else{
+    edits.push(old)
+    page={...old}
+    if(i===0)page.headline=old.headline==='Light in motion.'?'After dark.':'Light in motion.'
+    if(i===1)page.mode=old.mode==='light'?'dark':'light'
+    if(i===2)page.compact=!old.compact
   }
-});
-document.querySelector('nav').addEventListener('focusout', event => {
-  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(false);
-});
-matchMedia('(max-width:880px)').onchange = () => setMenu(false);
+  const key=Object.keys(page).find(k=>page[k]!==old[k])
+  const op=key==='mode'?{op:'set_meta',key:'theme',value:{ramp:'warm',mode:page.mode,accent_hex:'#E84C22',font_pairing:'editorial'}}:
+    {op:'update',target_id:'blk_hero_01',fields:key==='compact'?{subhead:page.compact?'Optical studies':'Optical studies in natural light'}:{headline:page.headline}}
+  if(op.fields?.subhead)$('#subhead').textContent=op.fields.subhead
+  $('#headline').textContent=page.headline
+  $('#mini').classList.toggle('dark',page.mode==='dark')
+  $('#mini').classList.toggle('compact',page.compact)
+  buttons[1].textContent='Flip to '+(page.mode==='dark'?'Warm Bone':'Obsidian')
+  buttons[2].textContent=page.compact?'Expand hero':'Compact hero'
+  buttons[3].disabled=!edits.length
+  $('#diff').textContent=JSON.stringify({base_revision:rev++,ops:[op]},null,2)
+  if(!reduced.matches)$('#diff').animate([{background:'#532316'},{background:'#09090b'}],350)
+})
 
-const models = [
-  ['Linsang 1.7B (v1.0-clean)', '1.70B'],
-  ['Gemma-4-12B-it', '11.96B'],
-  ['Qwen3-14B', '14.77B'],
-  ['Raw LFM3-1.7B', '1.70B']
-];
-const cpuModels = [
-  ['Raw LFM3-1.7B', '1,048.7 MiB'],
-  ['Qwen3.5-2B', '1,416 MiB'],
-  ['MiniCPM5-2B', '1,723 MiB'],
-  ['gemma-4-E2B-it', '3,123 MiB']
-];
-const results = {
-  docs: [98, 76.5, 60, 56.5],
-  patch: [90, 40, 30, 10],
-  clean: [93, 100, 77.5, 2.8],
-  speed: [18.35, 14.40, 13.85, 11.80]
-};
-const plot = document.querySelector('#plot');
-const bars = models.map(() => {
-  const bar = document.createElement('div');
-  bar.className = 'bar';
-  bar.innerHTML = '<div class="line"><div><span></span><small></small></div><code></code></div><div aria-hidden="true" class="track"><i></i><i></i><i></i><i></i><b></b></div>';
-  document.querySelector('#bars').append(bar);
-  return bar;
-});
-function draw(metric) {
-  const cpu = metric === 'speed';
-  const max = cpu ? 20 : 100;
-  plot.setAttribute('aria-labelledby', metric);
-  bars.forEach((bar, index) => {
-    const [name, note] = (cpu ? cpuModels : models)[index];
-    const value = results[metric][index];
-    bar.querySelector('span').textContent = name;
-    bar.querySelector('small').textContent = note;
-    bar.querySelector('code').textContent = cpu ? value.toFixed(2)+' tok/s' : value.toFixed(1)+'%';
-    bar.style.setProperty('--value', value / max);
-    bar.style.setProperty('--bar', [cpu ? '#8A847A' : '#D9643A','#7A746B','#5A554E','#3F3B36'][index]);
-  });
-  plot.querySelector('.axis').replaceChildren(...[0,1,2,3,4].map(n => {
-    const tick = document.createElement('span');
-    tick.textContent = n * max / 4;
-    return tick;
-  }));
-  document.querySelector('#unit').textContent = cpu ? 'Raw decode · tok/s · Intel i7-10610U' : 'Pass rate (%) · Tesla T4';
+const samples=[
+  [['Design',48000],['Printing',7250],['Total',55250]],
+  [['Espresso',325],['Croissant',475],['Total',800]],
+  [['Deposit',25000],['On delivery',75000],['Fee',100000]]
+]
+let doc=0, timer
+const rows=(items,format)=>items.map(([label,v])=>'<div class="between">'+label+'<b>'+format(v)+'</b></div>').join('')
+function paper(i){
+  doc=i
+  clearTimeout(timer)
+  $('#scan').disabled=false
+  $('#slip').classList.remove('scanning')
+  $('#slip').innerHTML='<h3>'+$('#docs').children[i].textContent+'</h3>'+rows(samples[i],n=>'$'+Math.floor(n/100)+'.'+String(n%100).padStart(2,'0'))
+  $('#ledger').textContent='Ready to scan'
+}
+tabs('#docs',paper)
+paper(0)
+$('#scan').onclick=()=>{
+  $('#scan').disabled=true
+  $('#slip').classList.add('scanning')
+  $('#ledger').textContent='Reading…'
+  timer=setTimeout(()=>{
+    const items=samples[doc], drift=items[0][1]+items[1][1]-items[2][1]
+    $('#ledger').innerHTML=rows(items,n=>n+'¢')+'<p>'+drift+'¢ drift</p>'
+    $('#slip').classList.remove('scanning')
+    $('#scan').disabled=false
+  },reduced.matches?0:1000)
 }
 
-document.querySelectorAll('[role=tablist]').forEach(list => {
-  const tabs = [...list.children];
-  function select(active) {
-    for (const tab of tabs) {
-      const selected = tab === active;
-      tab.tabIndex = selected ? 0 : -1;
-      tab.setAttribute('aria-selected', String(selected));
-      const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      if (panel !== plot) panel.hidden = !selected;
+const erase=$('#erase')
+function scrub(){
+  const t=erase.value/100
+  const parts=[['<think>Write a launch post.</think> ',''],['🚀 ',''],['Introducing Linsang — your ultimate AI companion','Linsang runs on my laptop'],['!!','.' ],[' #LocalAI',''],[' It does it all.',' I switch lenses when I need to check a receipt.']]
+  const message=parts.map((p,i)=>p[+(t>=(i+1)/parts.length)]).join('')
+  const voice=$('#voice')
+  if(voice.textContent!==message){
+    voice.textContent=message
+    if(!reduced.matches)voice.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],130)
+  }
+  $('#counts').textContent=['#','🚀','—','<think>'].map(s=>message.split(s).length-1).join(' / ')
+  $('#pulse').textContent=(.042+t*.614).toFixed(3)
+  $('#raw').setAttribute('aria-pressed',t===0)
+  $('#clean').setAttribute('aria-pressed',t===1)
+}
+let sweep
+erase.oninput=()=>{cancelAnimationFrame(sweep);scrub()}
+function wipe(end){
+  cancelAnimationFrame(sweep)
+  const start=performance.now(),from=+erase.value
+  function step(now){
+    const t=reduced.matches?1:Math.min(1,(now-start)/620)
+    erase.value=from+(end-from)*t
+    scrub()
+    if(t<1)sweep=requestAnimationFrame(step)
+  }
+  step(start)
+}
+$('#raw').onclick=()=>wipe(0)
+$('#clean').onclick=()=>wipe(100)
+scrub()
+
+const excerpts=[
+  'ZeroPack (.lnsg) is a single-file, little-endian, 64-byte-aligned binary container for portable Linsang camera-lens modules.',
+  'All wire fields are decoded explicitly in little-endian order; backend-specific native state blobs and compiled grammar tables are never distributed inside .lnsg packs.',
+  'Covering the canonical header fields (excluding only the 32-byte digest slot itself) plus the entire section directory guarantees header corruption (kind, section_count, base_model_blake3, total_size, flags, reserved) is caught immediately at mount time without scanning multi-gigabyte payload sections.',
+  'Embedded BLAKE3 digests detect accidental corruption only; publisher authenticity requires external signatures (planned for registry CI / v1.1).',
+  'Opaque backend-specific blobs (PREFIX_FREEZE KV snapshots and pre-compiled llguidance bitmasks) are excluded from the portable .lnsg format and stored strictly in a disposable local machine cache.',
+  'Native KV/conv state snapshots and compiled grammar artifacts live strictly in a disposable local cache and are NEVER accepted from downloaded packs.'
+]
+const query=$('#query')
+query.oninput=()=>{
+  const term=query.value.trim().toLowerCase()
+  const hits=$('#hits')
+  hits.replaceChildren()
+  let length=0
+  for(const text of excerpts){
+    const lower=text.toLowerCase()
+    if(!lower.includes(term))continue
+    length+=text.length
+    const p=document.createElement('p')
+    let pos=0,at
+    while(term&&(at=lower.indexOf(term,pos))>=0){
+      const m=document.createElement('mark')
+      m.textContent=text.slice(at,at+term.length)
+      p.append(text.slice(pos,at),m)
+      pos=at+term.length
     }
-    if (active.id in results) draw(active.id);
+    p.append(text.slice(pos))
+    hits.append(p)
   }
-  tabs.forEach((tab, i) => {
-    tab.onclick = () => select(tab);
-    tab.onkeydown = event => {
-      const count = tabs.length;
-      const next = {ArrowRight:(i+1)%count, ArrowLeft:(i+count-1)%count, Home:0, End:count-1}[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      select(tabs[next]);
-      tabs[next].focus();
-    };
-  });
-  select(tabs[0]);
-});
+  if(!length)hits.textContent='No matches. Try “cache”.'
+  const used=Math.round(225*length/excerpts.join('').length)
+  $('#tokens').textContent=used+' / 450 tok'
+  $('#budget').style.width=used/4.5+'%'
+}
+query.oninput()
+
+const models=['Linsang 1.7B','Gemma-4-12B','Qwen3-14B','Raw LFM3-1.7B']
+const data=[
+  [['Model','Pass','Rate','Receipts','Time'],
+   [models[0],'196/200','98.0%','56/60','1.22 s'],[models[1],'153/200','76.5%','14/60','9.14 s'],
+   [models[2],'120/200','60.0%','21/60','7.91 s'],[models[3],'113/200','56.5%','0/60','0.96 s']],
+  [['Model','Overall','Rate','Generate','Patch','Patch rate'],
+   [models[0],'47/50','94.0%','29/30','18/20','90.0%'],[models[1],'8/50','16.0%','0/30','8/20','40.0%'],
+   [models[2],'6/50','12.0%','0/30','6/20','30.0%'],[models[3],'2/50','4.0%','0/30','2/20','10.0%']],
+  [['Model','Clean pass','all71','strict53'],
+   [models[1],'100.0%','0.687','0.688'],[models[0]+' v2-clean','93.0%','0.656','0.624'],
+   [models[2],'77.5%','0.581','0.538'],[models[3],'2.8%','0.042','0.034']],
+  [['Base model','Speed','Memory'],['LFM3-1.7B','18.35 tok/s','1,185.6 MiB'],['Qwen3.5-2B','14.40 tok/s','1,416 MiB'],
+   ['MiniCPM5-2B','13.85 tok/s','1,723 MiB'],['gemma-4-E2B-it','11.80 tok/s','3,123 MiB']]
+]
+tabs('#metrics',(i,b)=>{
+  const table=$('#results')
+  table.setAttribute('aria-label',b.textContent)
+  table.replaceChildren()
+  data[i].forEach((values,j)=>{
+    const row=table.insertRow()
+    if(values[0].startsWith('Linsang')||values[0]==='LFM3-1.7B')row.className='ours'
+    for(const value of values){
+      const cell=document.createElement(j?'td':'th')
+      cell.textContent=value
+      row.append(cell)
+    }
+  })
+  $('#note').textContent=['Linsang passed 40/40 contracts, 100/100 invoices and 56/60 receipts.',
+    'SiteForge 50 combines generation and patch tasks.',
+    'HumanPulse v2-clean reports mean p_human. Linsang averaged 0.00 hashtags, emojis, em dashes and think leaks.',
+    'Q4_K_M · Intel i7-10610U · 0 GPU. Memory here is for the base benchmark.'][i]
+})
+$('#metrics button').click()
+const lanes=[1,3,2].map(i=>{
+  const [name,,rate,,time]=data[0][i]
+  const lane=document.createElement('div')
+  lane.className='lane'
+  lane.innerHTML='<div class="between"><strong>'+name+'</strong><span class="mono">'+rate+(i===1?' · 1,252 MiB CPU RSS':'')+' · <b></b></span></div><div class="track"><div></div></div>'
+  $('#lanes').append(lane)
+  return {limit:parseFloat(time),bar:lane.querySelector('.track div'),clock:lane.querySelector('b')}
+})
+function paintTime(t){
+  $('#watch').textContent=t.toFixed(2)+' s'
+  for(const {limit,bar,clock} of lanes){
+    bar.style.width=Math.min(t/limit,1)*100+'%'
+    clock.textContent=Math.min(t,limit).toFixed(2)+' s'
+  }
+}
+let race
+const observer=new IntersectionObserver(entries=>{
+  if(entries[0].isIntersecting&&!reduced.matches)$('#run').click()
+},{threshold:.6})
+$('#run').onclick=()=>{
+  observer.disconnect()
+  cancelAnimationFrame(race)
+  $('#run').firstChild.textContent='Restart race '
+  const start=performance.now()
+  function tick(now){
+    const t=reduced.matches?9.14:Math.min(9.14,(now-start)/1000)
+    paintTime(t)
+    if(t<9.14)race=requestAnimationFrame(tick)
+    else $('#run').firstChild.textContent='Replay race '
+  }
+  tick(start)
+}
+paintTime(reduced.matches?9.14:0)
+observer.observe($('#lanes'))
+</script>
+<script type="module">
+const host=document.querySelector('#optic'), fallback=document.querySelector('#fallback')
+const dial=document.querySelector('#aperture'), quiet=matchMedia('(prefers-reduced-motion: reduce)')
+const tau=Math.PI*2, sin=Math.sin,cos=Math.cos
+let seed=27
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+// Draw the same machined surface maps for WebGL and the canvas projection.
+function surface(size,draw){
+  const c=document.createElement('canvas')
+  c.width=c.height=size
+  const g=c.getContext('2d')
+  g.translate(size/2,size/2)
+  g.scale(size/1000,size/1000)
+  draw(g)
+  return c
+}
+function disk(g,r,color,x=0,y=0){
+  g.beginPath();g.arc(x,y,r,0,tau);g.fillStyle=color;g.fill()
+}
+function ring(g,r,w,color,a=0,b=tau){
+  g.beginPath();g.arc(0,0,r,a,b);g.strokeStyle=color;g.lineWidth=w;g.stroke()
+}
+function around(g,n,fn){
+  g.save()
+  for(let i=0;i<n;i++){fn(i);g.rotate(tau/n)}
+  g.restore()
+}
+function gradient(fill,colors){
+  colors.forEach((c,i)=>fill.addColorStop(i/(colors.length-1),c))
+  return fill
+}
+function steel(g,angle=0){
+  return gradient(g.createConicGradient(angle,0,0),['#373637','#a49b8c','#fff8e4','#736d67','#393939','#161719','#808080','#e0dace','#595758','#242528','#626363','#fffef5','#aca9a1','#434346','#141518','#373637'])
+}
+function cut(g,r){
+  g.globalCompositeOperation='destination-out'
+  disk(g,r,'black')
+  g.globalCompositeOperation='source-over'
+}
+function grain(g,lo,hi,count){
+  for(let i=0;i<count;i++){
+    const a=rand()*tau
+    ring(g,lo+(hi-lo)*rand(),.3+rand()*.7,rand()>.5?'#ffffff15':'#00000033',a,a+.05+rand()*1.4)
+  }
+}
+function lettering(g,text,r,center,step,size,reverse=false){
+  const dir=reverse?-1:1
+  g.save()
+  g.rotate(center-dir*step*(text.length-1)/2)
+  g.font='500 '+size+'px "Geist Mono",monospace'
+  g.fillStyle='#e0ded6'
+  g.textAlign='center'
+  for(const ch of text){
+    g.save()
+    g.translate(0,-r)
+    if(reverse)g.rotate(Math.PI)
+    g.shadowColor='black';g.shadowBlur=2;g.shadowOffsetY=2
+    g.fillText(ch,0,size*.34)
+    g.restore()
+    g.rotate(dir*step)
+  }
+  g.restore()
+}
+function mount(g){
+  const metal=steel(g,.1)
+  disk(g,499,metal)
+  ring(g,492,10,'#0d0d0e')
+  around(g,240,i=>{
+    g.fillStyle=metal;g.fillRect(-3,-496,6,12)
+  })
+  ring(g,482,5,steel(g,2))
+  ring(g,459,40,steel(g,-.6))
+  ring(g,458,40,'#0a0a0b65')
+  grain(g,439,485,1600)
+  ring(g,439,3,'#fff7')
+  ring(g,433,9,'#060608')
+  ring(g,428,3,steel(g,1))
+  ring(g,382,90,gradient(g.createLinearGradient(-200,-400,260,430),['#424347','#16171a','#0e0e10','#272729','#101012']))
+  grain(g,335,426,2500)
+  around(g,180,i=>{
+    const length=i%5?9:20
+    g.fillStyle=i%5?'#bcbab4':'#f5f2eb'
+    g.fillRect(-1,-420,i%5?1.4:2.6,length)
+  })
+  around(g,3,()=>{
+    ring(g,460,25,'#08090a',.17,.81)
+    ring(g,461,21,steel(g,.2),.175,.805)
+    ring(g,461,21,'#12121499',.175,.805)
+    ring(g,449,1,'#fff9',.17,.81)
+  })
+  around(g,6,i=>{
+    if(i===0)return
+    disk(g,14,'#dadada80',0,-459)
+    disk(g,14,'#070708',0,-461)
+    disk(g,11,steel(g),0,-460)
+    g.save();g.translate(0,-460);g.rotate(i*2)
+    g.fillStyle='#060607';g.fillRect(-9,-2,18,4);g.restore()
+  })
+  disk(g,19,'#171312',0,-460)
+  g.shadowColor='#ff4819';g.shadowBlur=22
+  disk(g,15,'#ff501f',0,-460)
+  g.shadowBlur=0
+  disk(g,12,'#e84c22',0,-460)
+  lettering(g,'T W A R G A   A I   L A B S',370,0,.045,21)
+  lettering(g,'0 1   /   L N S G',370,Math.PI/2,.043,18)
+  lettering(g,'L I N S A N G   •   1 . 7 B',370,Math.PI,.045,21,true)
+  lettering(g,'Q 4 _ K _ M',370,-Math.PI/2,.047,18)
+  ring(g,339,4,metal)
+  ring(g,332,9,'#050506')
+  ring(g,326,4,steel(g,1))
+  for(let i=0;i<6;i++){
+    ring(g,321-i*5,5,metal)
+    ring(g,320-i*5,4,'#070709ef')
+  }
+  ring(g,293,3,'#6e1b09')
+  ring(g,291,2,'#ff521d')
+  g.shadowColor='#ff3e05';g.shadowBlur=24
+  ring(g,291,4,'#ff6029',.08,1.63)
+  g.shadowBlur=0
+  cut(g,289)
+}
+function glass(g){
+  disk(g,500,gradient(g.createRadialGradient(34,75,14,0,0,500),['#010204','#060a0b','#172429','#08090b','#342217','#070609','#000']))
+  for(const [x,y,r,c] of [[-140,-242,220,'#aac9c95c'],[165,212,230,'#ee672830'],[56,165,89,'#d5c89621']]){
+    disk(g,r,gradient(g.createRadialGradient(x,y,0,x,y,r),[c,'#0000']),x,y)
+  }
+  ring(g,365,3,'#ebaa8266',.6,2.1)
+  ring(g,322,2,'#99d1d85c',3.6,5.4)
+  disk(g,130,gradient(g.createRadialGradient(-86,-104,0,-86,-104,130),['#98bab641','#0000']),-86,-104)
+  ring(g,142,2,'#ebc19e52',.32,1.76)
+  g.rotate(-.45);g.scale(1,.28)
+  disk(g,76,'#def9ff44',-28,-390)
+}
+function blades(g,amount){
+  disk(g,500,'#0a0a0b')
+  const r=112+amount*2.45
+  around(g,10,()=>{
+    const fill=gradient(g.createLinearGradient(-100,-460,230,-90),['#0b0d10','#414346','#1c1e20','#090a0d'])
+    g.beginPath()
+    g.moveTo(-r*.325,-r)
+    g.lineTo(r*.325,-r)
+    g.quadraticCurveTo(432,-r-25,530,-430)
+    g.lineTo(0,-700)
+    g.quadraticCurveTo(200,-435,-r*.325,-r)
+    g.fillStyle=fill;g.fill()
+    g.strokeStyle='#090909';g.lineWidth=3;g.stroke()
+  })
+  // Trace the blade seams again across the closing overlap.
+  around(g,10,()=>{
+    g.beginPath();g.moveTo(r*.325,-r);g.quadraticCurveTo(432,-r-25,530,-430)
+    g.strokeStyle='#000b';g.lineWidth=5;g.stroke()
+    g.translate(0,-3);g.strokeStyle='#ffffff2b';g.lineWidth=1.6;g.stroke()
+  })
+  grain(g,r,500,560)
+  g.globalCompositeOperation='destination-in';disk(g,500,'black')
+  g.globalCompositeOperation='destination-out'
+  g.beginPath()
+  for(let i=0;i<10;i++)g.lineTo(r*1.05*sin((i+.5)*tau/10),-r*1.05*cos((i+.5)*tau/10))
+  g.fill();g.globalCompositeOperation='source-over'
+}
+let face=surface(1536,mount), eye=surface(640,glass)
+let iris=surface(896,g=>blades(g,+dial.value))
+let x=0,y=0,tx=0,ty=0,vx=0,vy=0,drag,phase=0,visible=true
+let render3,updateMaps,frame
+function flat(){
+  const s=Math.round(host.clientWidth*Math.min(devicePixelRatio,2))
+  if(!s)return
+  if(fallback.width!==s)fallback.width=fallback.height=s
+  const g=fallback.getContext('2d')
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,s,s)
+  g.translate(s*.47,s*.49);g.scale(s*.00083*(.92+x*.06),s*.00083)
+  g.rotate(-.14+x*.12+phase)
+  const m=steel(g)
+  for(let i=70;i>=0;i-=2){
+    disk(g,498,m,i,i*.46)
+    disk(g,498,i%16?'#050507bb':'#05050755',i,i*.46)
+  }
+  g.drawImage(eye,-310,-310,620,620)
+  g.save();g.rotate(+dial.value*.011+phase);g.drawImage(iris,-300,-300,600,600);g.restore()
+  g.drawImage(face,-500,-500,1000,1000)
+}
+// An orthographic exploded view reuses the optical maps at four depths.
+function stack(){
+  const canvas=surface(960,g=>{
+    g.scale(.73,1)
+    const wall=steel(g)
+    for(const x of [-400,400]){
+      g.strokeStyle='#777';g.lineWidth=1;g.setLineDash([6,9])
+      g.beginPath();g.moveTo(x,-345);g.lineTo(x,330);g.stroke()
+    }
+    g.setLineDash([])
+    for(let i=3;i>=0;i--){
+      g.save()
+      g.translate(0,-335+i*219)
+      g.scale(1,.276)
+      for(let z=85;z>0;z-=4){
+        disk(g,452,wall,0,z)
+        disk(g,452,z%16===1?'#0009':'#000b',0,z)
+      }
+      disk(g,453,'#101013')
+      ring(g,450,4,wall)
+      if(i===1){
+        g.drawImage(eye,-420,-420,840,840)
+        ring(g,377,6,'#e84c22')
+      }else if(i===2){
+        g.drawImage(eye,-350,-350,700,700)
+        g.drawImage(iris,-418,-418,836,836)
+      }else{
+        g.rotate(i===0?-.6:.7)
+        g.drawImage(face,-451,-451,902,902)
+        if(i===3)around(g,36,()=>{g.fillStyle='#dcab64';g.fillRect(-9,170,18,60)})
+      }
+      g.restore()
+    }
+  })
+  document.querySelector('#stack').replaceChildren(canvas)
+}
+stack()
+function paint(){if(render3)render3();else flat()}
+function move(){
+  if(!visible||quiet.matches)return
+  vx=(vx+(tx-x)*.056)*.82;vy=(vy+(ty-y)*.056)*.82
+  x+=vx;y+=vy;phase=.13*sin(performance.now()*.00032)
+  paint()
+  frame=requestAnimationFrame(move)
+}
+function restart(){
+  cancelAnimationFrame(frame)
+  paint()
+  if(visible&&!quiet.matches)frame=requestAnimationFrame(move)
+}
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;restart()}).observe(host)
+quiet.onchange=restart
+window.addEventListener('resize',paint)
+document.querySelector('#hero').onpointermove=e=>{
+  tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1
+  if(drag){
+    dial.value=drag.value+(e.clientX-drag.x)*.45
+    dial.oninput()
+  }
+}
+host.onpointerdown=e=>{host.setPointerCapture(e.pointerId);drag={x:e.clientX,value:+dial.value}}
+host.onlostpointercapture=()=>drag=null
+dial.oninput=()=>{
+  iris=surface(896,g=>blades(g,+dial.value))
+  updateMaps?.()
+  paint()
+}
+flat()
+document.fonts.load('500 21px "Geist Mono"').then(()=>{
+  face=surface(1536,mount);updateMaps?.();stack();paint()
+})
+async function build(){
+  const canvas=document.createElement('canvas')
+  const options={antialias:true,powerPreference:'high-performance',alpha:true}
+  const context=canvas.getContext('webgl2',options)
+  if(!context||context.isContextLost())return
+  const THREE=await import('./assets/three.module.min.js')
+  const renderer=new THREE.WebGLRenderer({...options,canvas,context})
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.1,30)
+  camera.position.z=4.42
+  const body=new THREE.Group()
+  scene.add(body)
+  const studio=surface(512,g=>{
+    g.fillStyle='#282829';g.fillRect(-500,-500,1000,1000)
+    for(const [a,b,w,h,c] of [[-450,-360,160,610,'#fff'],[-170,-280,30,570,'#ddd'],[45,-400,260,190,'#fff'],[380,-320,64,600,'#da5b34'],[30,130,90,260,'#eee']]){
+      g.fillStyle=c;g.fillRect(a,b,w,h)
+    }
+  })
+  const env=new THREE.CanvasTexture(studio)
+  env.mapping=THREE.EquirectangularReflectionMapping
+  env.colorSpace=THREE.SRGBColorSpace
+  scene.environment=env
+  scene.environmentIntensity=2.3
+  const light=new THREE.DirectionalLight(0xfff8ee,3)
+  light.position.set(-3,5,3);scene.add(light)
+  const rim=new THREE.PointLight(0xff400e,4)
+  rim.position.set(1.45,-.72,-.3);scene.add(rim)
+  const metal=new THREE.MeshStandardMaterial({metalness:.93,roughness:.28,color:0x666663})
+  const black=new THREE.MeshStandardMaterial({metalness:.82,roughness:.39,color:0x18181a})
+  const silver=new THREE.MeshStandardMaterial({metalness:.94,roughness:.21,color:0xaaa8a1})
+  function add(geometry,material,z){
+    const mesh=new THREE.Mesh(geometry,material)
+    mesh.position.z=z;body.add(mesh);return mesh
+  }
+  function tube(r,z,depth,mat){
+    const mesh=add(new THREE.CylinderGeometry(r,r,depth,192,1,true),mat,z)
+    mesh.rotation.x=Math.PI/2
+  }
+  tube(.98,0,.72,black)
+  tube(.946,-.38,.07,metal)
+  tube(.996,.27,.17,metal)
+  tube(.594,.26,.2,new THREE.MeshStandardMaterial({color:0x26130d,side:THREE.DoubleSide}))
+  for(const [r,z,w,mat] of [[.99,.35,.009,silver],[.99,.22,.013,black],[.99,.19,.008,silver],[.98,.13,.012,metal],[.98,-.25,.012,metal],[.98,-.3,.016,black],[.946,-.41,.009,silver],[.585,.345,.005,new THREE.MeshBasicMaterial({color:0xf04513})]]){
+    add(new THREE.TorusGeometry(r,w,10,192),mat,z)
+  }
+  const ridges=new THREE.InstancedMesh(new THREE.BoxGeometry(.029,.018,.35),metal,220)
+  const matrix=new THREE.Matrix4()
+  for(let i=0;i<220;i++){
+    const a=i*tau/220
+    ridges.setMatrixAt(i,matrix.makeRotationZ(a).setPosition(.982*cos(a),.982*sin(a),-.055))
+  }
+  body.add(ridges)
+  function layer(image,r,z){
+    const map=new THREE.CanvasTexture(image)
+    map.colorSpace=THREE.SRGBColorSpace
+    map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+    return add(new THREE.PlaneGeometry(2*r,2*r),new THREE.MeshBasicMaterial({map,alphaTest:.45}),z)
+  }
+  const front=layer(face,1,.36), aperture=layer(iris,.606,.28)
+  layer(eye,.59,.19)
+  const coating=new THREE.MeshPhysicalMaterial({color:0x536366,roughness:.17,metalness:.4,clearcoat:1,transparent:true,opacity:.14,depthWrite:false})
+  const lens=add(new THREE.SphereGeometry(.576,96,48),coating,.32)
+  lens.scale.z=.075
+  updateMaps=()=>{
+    for(const [mesh,image] of [[front,face],[aperture,iris]]){
+      mesh.material.map.image=image
+      mesh.material.map.needsUpdate=true
+    }
+  }
+  let size
+  render3=()=>{
+    if(size!==host.clientWidth){
+      size=host.clientWidth
+      renderer.setSize(size,size,false)
+    }
+    body.rotation.set(.24+y*.19,-.46+x*.24,.13-phase-x*.12,'YXZ')
+    body.position.set(.055,.036,0)
+    aperture.rotation.z=-dial.value*.011-phase
+    renderer.render(scene,camera)
+  }
+  canvas.addEventListener('webglcontextlost',()=>{
+    render3=updateMaps=null;canvas.remove();fallback.hidden=false;flat()
+  })
+  render3()
+  if(context.isContextLost()){render3=updateMaps=null;return}
+  host.append(canvas)
+  fallback.hidden=true
+}
+build().catch(()=>{render3=updateMaps=null;flat()})
 </script>
 </body>
 </html>

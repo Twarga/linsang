@@ -3,12 +3,12 @@
   import { api } from '../lib/api';
 
   let {
-    open,
+    activePacks,
     live,
     onClose,
     onInstalled,
   }: {
-    open: boolean;
+    activePacks: string[];
     live: boolean;
     onClose: () => void;
     onInstalled: () => void;
@@ -38,7 +38,7 @@
       installStatus = `Mounted ${res.id} (${res.generation.slice(0, 12)})`;
       onInstalled();
     } catch (err) {
-      installError = err instanceof Error ? err.message : 'Install failed';
+      installError = 'Install failed';
     } finally {
       busy = false;
     }
@@ -62,151 +62,66 @@
       const res = await api.sandboxEval(script, parsed);
       sandboxOutput = JSON.stringify(res, null, 2);
     } catch (err) {
-      sandboxOutput = err instanceof Error ? err.message : 'Sandbox error';
+      sandboxOutput = 'Sandbox error';
     } finally {
       busy = false;
     }
   }
+  import { onMount } from 'svelte';
+  import { CARTRIDGE_CATALOG } from '../lib/fixtures';
   let dialog: HTMLDialogElement;
-  $effect(() => {
-    if (open) dialog.showModal();
-    else dialog.close();
-  });
+  onMount(() => dialog.showModal());
 </script>
-
-<dialog
-  bind:this={dialog}
-  aria-label="Attach cartridge"
-  oncancel={onClose}
-  onclick={(e) => e.target === dialog && onClose()}
->
-  <div class="modal">
-    <div class="modal-head">
-      <h2>Attach .lnsg cartridge</h2>
-      <button
-        type="button"
-        class="btn btn-compact btn-ghost icon-btn"
-        onclick={onClose}
-        aria-label="Close"
-      >
-        <X size={16} strokeWidth={1.5} />
-      </button>
-    </div>
-
-    <div class="modal-body">
-      <label class="field-group">
-        <span class="muted-label">Pack ID</span>
-        <input class="field mono" type="text" bind:value={packId} placeholder="docvault" />
-      </label>
-      <label class="field-group">
-        <span class="muted-label">Local path</span>
-        <input
-          class="field mono"
-          type="text"
-          bind:value={packPath}
-          placeholder="path/to/cartridge.lnsg-skill"
-        />
-      </label>
-      <button
-        type="button"
-        class="btn btn-primary"
-        disabled={busy || !packId.trim() || !packPath.trim()}
-        onclick={install}
-      >
-        Verify and mount
-      </button>
-
-      {#if installStatus}
-        <div class="ok-line mono">{installStatus}</div>
-      {/if}
-      {#if installError}
-        <div class="err-line">{installError}</div>
-      {/if}
-
-      <div class="sandbox-wrap">
-        <button
-          type="button"
-          class="sandbox-toggle"
-          onclick={() => (sandboxOpen = !sandboxOpen)}
-          aria-expanded={sandboxOpen}
-        >
-          <span class="toggle-left">
-            <Terminal size={16} strokeWidth={1.5} />
-            <span>Luau sandbox</span>
-          </span>
-          <ChevronDown size={16} strokeWidth={1.5} />
-        </button>
-
-        {#if sandboxOpen}
-          <div class="sandbox-body">
-            <textarea class="field mono" rows="3" bind:value={script} aria-label="Luau script"
-            ></textarea>
-            <input
-              class="field mono"
-              type="text"
-              bind:value={inputJson}
-              aria-label="Sandbox JSON input"
-            />
-            <button type="button" class="btn btn-compact" disabled={busy} onclick={runSandbox}>
-              Run script
-            </button>
-            {#if sandboxOutput}
-              <pre class="out mono">{sandboxOutput}</pre>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    </div>
+<dialog bind:this={dialog} oncancel={onClose} aria-label="Cartridge vault">
+  <div class="row"><h2>Cartridge vault</h2><button aria-label="Close vault" onclick={onClose}><X size={18}/></button></div>
+  <header class="label">{activePacks.length} mounted · .lnsg</header>
+  {#each activePacks as id}
+    {const pack = $derived(CARTRIDGE_CATALOG.find(p=>p.id===id))}
+    <div class="pack"><span>{id}</span><small>{pack?.kind??'local'}</small><small>{pack?.size??'—'}</small></div>
+  {/each}
+  <header class="label">Mount local cartridge</header>
+  <div class="row">
+    <input class="field" aria-label="Pack ID" bind:value={packId}/>
+    <input class="field" aria-label="Cartridge path" placeholder="Path to .lnsg" bind:value={packPath}/>
+    <button class="solid" disabled={busy||!packId.trim()||!packPath.trim()} onclick={install}>Mount</button>
   </div>
+  <small role="status">{installError||installStatus}</small>
+  <button class="sandbox" aria-expanded={sandboxOpen} onclick={()=>sandboxOpen=!sandboxOpen}><Terminal size={16}/> Luau sandbox <ChevronDown size={14}/></button>
+  {#if sandboxOpen}
+    <textarea class="mono field" aria-label="Luau script" rows="4" bind:value={script}></textarea>
+    <textarea class="mono field" aria-label="JSON input" rows="2" bind:value={inputJson}></textarea>
+    <button disabled={busy} onclick={runSandbox}>Run script</button>
+    <pre>{sandboxOutput}</pre>
+  {/if}
 </dialog>
-
 <style>
-  .modal-head,
-  .sandbox-toggle,
-  .toggle-left {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .modal-head {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-  }
   h2 {
-    font-size: 16px;
+    font-size: 34px;
   }
-  .modal-body,
-  .field-group,
-  .sandbox-body {
+  header {
+    margin: 24px 0 10px;
+  }
+  .pack {
     display: grid;
-    gap: 16px;
-    min-width: 0;
+    grid-template-columns: 1fr 20% 26%;
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+    overflow-wrap: anywhere;
   }
-  .modal-body {
-    padding: 24px;
+  .pack small:last-child {
+    text-align: right;
   }
-  .field-group {
-    gap: 8px;
+  input {
+    width: 30%;
   }
-  .sandbox-wrap {
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-    min-width: 0;
+  input + input {
+    flex: 1;
   }
-  .sandbox-toggle {
-    height: 32px;
+  .sandbox {
+    margin: 24px 0 12px;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 4px;
     width: 100%;
-  }
-  .sandbox-toggle[aria-expanded='true'] > :global(svg) {
-    transform: rotate(180deg);
-  }
-  .sandbox-body {
-    margin-top: 12px;
-    gap: 8px;
-  }
-  pre {
-    max-height: 144px;
-    overflow: auto;
+    justify-content: start;
   }
 </style>

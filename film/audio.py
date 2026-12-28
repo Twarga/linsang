@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Procedural cinema score & cue-locked mechanical foley for Linsang '1 Gigabyte.'
+"""Driving 118 BPM cinema teaser score & cue-locked mechanical foley for Linsang v2.
 
-Pure Python 3 + NumPy + stdlib wave (zero external audio deps / zero scipy).
-Reads film/cues.json and renders 48 kHz stereo PCM -> film/out/score_raw.wav,
-then masters via ffmpeg loudnorm (-14 LUFS) -> film/out/score_master.wav.
+Pure Python 3 + NumPy + stdlib wave (zero scipy). Reads film/cues.json dynamically,
+synthesizes 48 kHz stereo PCM -> film/out/score_raw.wav, and masters via ffmpeg
+loudnorm (I=-14 LUFS, TP=-1.5 dB, LRA=8) -> film/out/score_master.wav.
 """
 
 from __future__ import annotations
@@ -16,21 +16,22 @@ from pathlib import Path
 import numpy as np
 
 SR = 48_000
-DEFAULT_DURATION = 62.0
-
 DEFAULT_CUES = {
-    "duration": DEFAULT_DURATION,
-    "title_drop": 4.2,
-    "camera_in": 8.5,
-    "bayonet_clicks": [12.0, 14.2, 16.4],
-    "paper_flash_1": 18.2,
-    "prism_in": 20.5,
-    "studio_cuts": [24.0, 27.0, 30.0],
-    "bench_in": 33.0,
-    "bench_ticks": [34.2, 37.8, 41.4, 44.0],
-    "paper_flash_2": 46.5,
-    "lockup_in": 54.5,
-    "eye_ignite": 56.6,
+    "duration": 60.0,
+    "bpm": 118,
+    "shutter_slam": 2.6,
+    "bayonet_clicks": [7.5, 10.0, 12.5],
+    "ui_dive": 14.5,
+    "siteforge_type": [16.2, 18.0],
+    "docvault_scan": [20.8, 23.6],
+    "humanvoice_wipe": [26.8, 29.0],
+    "race_start": 31.4,
+    "linsang_finish": 32.3,
+    "bench_cuts": [37.5, 41.0],
+    "rapid_cuts": [44.0, 45.5, 47.0, 48.5, 50.0],
+    "iris_close": 52.0,
+    "monogram_lock": 54.4,
+    "eye_ignite": 55.6,
 }
 
 
@@ -38,223 +39,196 @@ def midi_hz(note: float) -> float:
     return 440.0 * (2.0 ** ((note - 69.0) / 12.0))
 
 
-def onepole_lp(x: np.ndarray, cutoff_hz: float) -> np.ndarray:
-    """Fast vectorized FFT-based gentle low-pass filter (smooth, zero ringing)."""
+def lp_fft(x: np.ndarray, cutoff_hz: float) -> np.ndarray:
     n = x.shape[0]
-    freqs = np.fft.rfftfreq(n, d=1.0 / SR)
-    h = 1.0 / np.sqrt(1.0 + (freqs / max(cutoff_hz, 20.0)) ** 4)
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    h = 1.0 / np.sqrt(1.0 + (f / max(cutoff_hz, 20.0)) ** 4)
     return np.fft.irfft(np.fft.rfft(x) * h, n=n).astype(np.float32)
 
 
-def bandpass_fft(x: np.ndarray, lo_hz: float, hi_hz: float) -> np.ndarray:
+def bp_fft(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
     n = x.shape[0]
-    freqs = np.fft.rfftfreq(n, d=1.0 / SR)
-    hp = (freqs / max(lo_hz, 20.0)) ** 2 / (1.0 + (freqs / max(lo_hz, 20.0)) ** 2)
-    lp = 1.0 / (1.0 + (freqs / max(hi_hz, lo_hz + 20.0)) ** 2)
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    hp = (f / max(lo, 20.0)) ** 2 / (1.0 + (f / max(lo, 20.0)) ** 2)
+    lp = 1.0 / (1.0 + (f / max(hi, lo + 20.0)) ** 2)
     return np.fft.irfft(np.fft.rfft(x) * (hp * lp), n=n).astype(np.float32)
 
 
-def add_stereo(buf_l: np.ndarray, buf_r: np.ndarray, t_sec: float, sig: np.ndarray, pan: float = 0.0, gain: float = 1.0) -> None:
+def add_st(bl: np.ndarray, br: np.ndarray, t_sec: float, sig: np.ndarray, pan: float = 0.0, gain: float = 1.0) -> None:
     i0 = int(round(t_sec * SR))
-    if i0 >= buf_l.shape[0] or i0 + sig.shape[0] <= 0:
+    if i0 >= bl.shape[0] or i0 + sig.shape[0] <= 0:
         return
     s0 = max(0, -i0)
     d0 = max(0, i0)
-    count = min(sig.shape[0] - s0, buf_l.shape[0] - d0)
-    if count <= 0:
+    c = min(sig.shape[0] - s0, bl.shape[0] - d0)
+    if c <= 0:
         return
-    angle = (pan + 1.0) * (np.pi / 4.0)
-    gl = float(np.cos(angle) * gain)
-    gr = float(np.sin(angle) * gain)
-    seg = sig[s0 : s0 + count]
-    buf_l[d0 : d0 + count] += seg * gl
-    buf_r[d0 : d0 + count] += seg * gr
+    ang = (pan + 1.0) * (np.pi / 4.0)
+    seg = sig[s0 : s0 + c]
+    bl[d0 : d0 + c] += seg * float(np.cos(ang) * gain)
+    br[d0 : d0 + c] += seg * float(np.sin(ang) * gain)
 
 
-def synth_felt_piano(freq: float, dur: float, vel: float = 0.5, rng: np.random.Generator | None = None) -> np.ndarray:
+def kick(gain: float = 0.38, f_hi: float = 148.0, f_lo: float = 42.0, dur: float = 0.28) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    # Warm fundamental + soft detuned chorus harmonics (felt-damped high partials).
-    sig = (
-        1.00 * np.sin(2 * np.pi * freq * t)
-        + 0.42 * np.sin(2 * np.pi * freq * 2.0012 * t) * np.exp(-t * 2.1)
-        + 0.16 * np.sin(2 * np.pi * freq * 3.003 * t) * np.exp(-t * 4.0)
-        + 0.05 * np.sin(2 * np.pi * freq * 4.006 * t) * np.exp(-t * 6.5)
-    )
-    attack = 1.0 - np.exp(-t / 0.008)
-    decay = np.exp(-t / max(dur * 0.42, 0.35))
-    fade_out = np.clip((dur - t) / 0.08, 0.0, 1.0)
-    env = attack * decay * fade_out
-    out = sig * env * vel
-    if rng is not None:
-        # Subtle felt hammer thump
-        h_len = min(n, int(SR * 0.03))
-        thump = bandpass_fft(rng.normal(0, 1, h_len).astype(np.float32), 120.0, 520.0)
-        thump *= np.exp(-np.arange(h_len, dtype=np.float32) / (SR * 0.006)) * (vel * 0.12)
-        out[:h_len] += thump
-    return out.astype(np.float32)
+    f = f_lo + (f_hi - f_lo) * np.exp(-t * 28.0)
+    ph = 2.0 * np.pi * np.cumsum(f) / SR
+    env = (1.0 - np.exp(-t / 0.002)) * np.exp(-t / 0.095)
+    click = np.exp(-t / 0.003) * 0.14
+    return ((np.sin(ph) + click) * env * gain).astype(np.float32)
 
 
-def synth_pad_chord(freqs: list[float], dur: float, gain: float = 0.16, fade_in: float = 1.1, fade_out: float = 1.6) -> tuple[np.ndarray, np.ndarray]:
+def sub_boom(gain: float = 0.48, f_hi: float = 110.0, f_lo: float = 34.0, dur: float = 1.6) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    env = np.clip(t / max(fade_in, 0.05), 0.0, 1.0)
-    env = env * env * (3.0 - 2.0 * env)  # smoothstep in
-    fo = np.clip((dur - t) / max(fade_out, 0.05), 0.0, 1.0)
-    fo = fo * fo * (3.0 - 2.0 * fo)
-    env *= fo
-    left = np.zeros(n, dtype=np.float32)
-    right = np.zeros(n, dtype=np.float32)
-    for idx, f in enumerate(freqs):
-        # Gentle stereo detune for analog cello warmth
-        dl = 1.0 - 0.0018 * (1 if idx % 2 == 0 else -1)
-        dr = 1.0 + 0.0018 * (1 if idx % 2 == 0 else -1)
-        ph_l = 0.37 * idx
-        ph_r = 1.13 * idx
-        for h, amp in ((1.0, 0.72), (2.0, 0.22), (3.0, 0.07)):
-            left += amp * np.sin(2 * np.pi * f * dl * h * t + ph_l)
-            right += amp * np.sin(2 * np.pi * f * dr * h * t + ph_r)
-    scale = gain / max(len(freqs), 1)
-    left = onepole_lp(left * env * scale, 1150.0)
-    right = onepole_lp(right * env * scale, 1150.0)
-    return left, right
+    f = f_lo + (f_hi - f_lo) * np.exp(-t * 7.5)
+    ph = 2.0 * np.pi * np.cumsum(f) / SR
+    env = (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.55) * np.clip((dur - t) / 0.15, 0.0, 1.0)
+    return (np.sin(ph) * env * gain).astype(np.float32)
 
 
-def synth_sub_hit(freq_start: float = 82.0, freq_end: float = 36.7, dur: float = 1.4, gain: float = 0.42) -> np.ndarray:
+def rim_tick(rng: np.random.Generator, freq: float = 1950.0, gain: float = 0.18) -> np.ndarray:
+    n = int(SR * 0.045)
+    t = np.arange(n, dtype=np.float32) / SR
+    noise = bp_fft(rng.normal(0, 1, n).astype(np.float32), 1400.0, 6200.0)
+    tone = np.sin(2.0 * np.pi * freq * t)
+    env = np.exp(-t / 0.005)
+    return ((0.62 * noise + 0.38 * tone) * env * gain).astype(np.float32)
+
+
+def hat(rng: np.random.Generator, dur: float = 0.055, gain: float = 0.08) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    inst_f = freq_end + (freq_start - freq_end) * np.exp(-t * 9.0)
-    phase = 2.0 * np.pi * np.cumsum(inst_f) / SR
-    env = (1.0 - np.exp(-t / 0.006)) * np.exp(-t / 0.48) * np.clip((dur - t) / 0.12, 0.0, 1.0)
-    return (np.sin(phase) * env * gain).astype(np.float32)
+    noise = bp_fft(rng.normal(0, 1, n).astype(np.float32), 5500.0, 13000.0)
+    env = np.exp(-t / 0.011)
+    return (noise * env * gain).astype(np.float32)
 
 
-def synth_bayonet_click(rng: np.random.Generator, pitch_mul: float = 1.0) -> np.ndarray:
-    """Two-stage machined aluminum camera-lens bayonet lock click."""
-    n = int(SR * 0.12)
+def shutter_slam(rng: np.random.Generator) -> np.ndarray:
+    n = int(SR * 0.45)
     t = np.arange(n, dtype=np.float32) / SR
-    # Stage 1: sliding ring friction + detent tick at 0ms
-    burst1 = bandpass_fft(rng.normal(0, 1, n).astype(np.float32), 1800.0 * pitch_mul, 6800.0 * pitch_mul)
-    env1 = np.exp(-t / 0.0045)
-    # Stage 2: firm spring-loaded lock snap at 26ms
-    t2 = np.maximum(0.0, t - 0.026)
-    mask2 = (t >= 0.026).astype(np.float32)
-    burst2 = bandpass_fft(rng.normal(0, 1, n).astype(np.float32), 900.0 * pitch_mul, 5200.0 * pitch_mul)
+    metal = bp_fft(rng.normal(0, 1, n).astype(np.float32), 600.0, 4800.0) * np.exp(-t / 0.018)
+    clack = np.sin(2.0 * np.pi * 1680.0 * t) * np.exp(-t / 0.014) + 0.6 * np.sin(2.0 * np.pi * 3180.0 * t) * np.exp(-t / 0.009)
+    body = sub_boom(0.55, 132.0, 36.7, 0.45)
+    return (0.48 * metal + 0.34 * clack + 0.92 * body).astype(np.float32)
+
+
+def bayonet_lock(rng: np.random.Generator, pitch: float = 1.0) -> np.ndarray:
+    n = int(SR * 0.14)
+    t = np.arange(n, dtype=np.float32) / SR
+    s1 = bp_fft(rng.normal(0, 1, n).astype(np.float32), 1800.0 * pitch, 7200.0 * pitch) * np.exp(-t / 0.005)
+    t2 = np.maximum(0.0, t - 0.032)
+    m2 = (t >= 0.032).astype(np.float32)
+    s2 = bp_fft(rng.normal(0, 1, n).astype(np.float32), 950.0 * pitch, 5400.0 * pitch) * np.exp(-t2 / 0.004)
     ring = (
-        0.55 * np.sin(2 * np.pi * 1840.0 * pitch_mul * t2) * np.exp(-t2 / 0.011)
-        + 0.35 * np.sin(2 * np.pi * 3420.0 * pitch_mul * t2) * np.exp(-t2 / 0.006)
-        + 0.45 * np.sin(2 * np.pi * 240.0 * pitch_mul * t2) * np.exp(-t2 / 0.018)
+        0.55 * np.sin(2.0 * np.pi * 1920.0 * pitch * t2) * np.exp(-t2 / 0.012)
+        + 0.40 * np.sin(2.0 * np.pi * 3480.0 * pitch * t2) * np.exp(-t2 / 0.007)
+        + 0.50 * np.sin(2.0 * np.pi * 220.0 * pitch * t2) * np.exp(-t2 / 0.02)
     )
-    sig = 0.22 * burst1 * env1 + mask2 * (0.48 * burst2 * np.exp(-t2 / 0.004) + 0.36 * ring)
-    return sig.astype(np.float32)
+    return (0.28 * s1 + m2 * (0.52 * s2 + 0.38 * ring)).astype(np.float32)
 
 
-def synth_paper_snap(rng: np.random.Generator) -> np.ndarray:
-    n = int(SR * 0.22)
-    t = np.arange(n, dtype=np.float32) / SR
-    noise = bandpass_fft(rng.normal(0, 1, n).astype(np.float32), 450.0, 2900.0)
-    env = (1.0 - np.exp(-t / 0.008)) * np.exp(-t / 0.055)
-    return (noise * env * 0.24).astype(np.float32)
-
-
-def synth_bar_tick(freq: float = 680.0, dur: float = 0.075) -> np.ndarray:
+def pulse_bass(freq: float, dur: float, gain: float = 0.24) -> np.ndarray:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    sig = np.sin(2 * np.pi * freq * t) + 0.25 * np.sin(2 * np.pi * freq * 2.76 * t)
-    env = (1.0 - np.exp(-t / 0.002)) * np.exp(-t / 0.018)
-    return (sig * env * 0.16).astype(np.float32)
+    # Warm sawtooth approximation filtered cleanly
+    saw = np.zeros(n, dtype=np.float32)
+    for k in range(1, 7):
+        saw += ((-1) ** (k + 1)) * (1.0 / k) * np.sin(2.0 * np.pi * freq * k * t)
+    env = (1.0 - np.exp(-t / 0.006)) * np.exp(-t / max(dur * 0.6, 0.08))
+    return lp_fft(saw * env * gain, 520.0)
 
 
-def synth_prism_sweep(dur: float = 2.6) -> tuple[np.ndarray, np.ndarray]:
+def synth_chord(freqs: list[float], dur: float, gain: float = 0.16, fi: float = 0.6, fo: float = 1.2) -> tuple[np.ndarray, np.ndarray]:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 1.6
-    # Shimmering warm harmonic glass fifths rising subtly
-    l = (
-        0.35 * np.sin(2 * np.pi * (midi_hz(69) + 12.0 * (t / dur)) * t)
-        + 0.25 * np.sin(2 * np.pi * midi_hz(76) * t)
-        + 0.16 * np.sin(2 * np.pi * midi_hz(81) * t)
-    ) * env * 0.09
-    r = (
-        0.35 * np.sin(2 * np.pi * (midi_hz(69) + 12.5 * (t / dur)) * t + 0.6)
-        + 0.25 * np.sin(2 * np.pi * midi_hz(76) * 1.002 * t + 0.9)
-        + 0.16 * np.sin(2 * np.pi * midi_hz(83) * t + 0.4)
-    ) * env * 0.09
+    env = np.clip(t / max(fi, 0.04), 0.0, 1.0)
+    env = env * env * (3.0 - 2.0 * env)
+    fo_e = np.clip((dur - t) / max(fo, 0.04), 0.0, 1.0)
+    fo_e = fo_e * fo_e * (3.0 - 2.0 * fo_e)
+    env *= fo_e
+    l = np.zeros(n, dtype=np.float32)
+    r = np.zeros(n, dtype=np.float32)
+    for i, f in enumerate(freqs):
+        d = 0.0022 * (1 if i % 2 == 0 else -1)
+        for h, amp in ((1.0, 0.7), (2.0, 0.22), (3.0, 0.09)):
+            l += amp * np.sin(2.0 * np.pi * f * (1.0 - d) * h * t + i * 0.4)
+            r += amp * np.sin(2.0 * np.pi * f * (1.0 + d) * h * t + i * 0.9)
+    sc = gain / max(len(freqs), 1)
+    return lp_fft(l * env * sc, 1300.0), lp_fft(r * env * sc, 1300.0)
+
+
+def key_clack(rng: np.random.Generator) -> np.ndarray:
+    n = int(SR * 0.032)
+    t = np.arange(n, dtype=np.float32) / SR
+    b = bp_fft(rng.normal(0, 1, n).astype(np.float32), 1600.0, 5800.0)
+    body = np.sin(2.0 * np.pi * rng.uniform(380.0, 540.0) * t) * np.exp(-t / 0.005)
+    return ((0.55 * b * np.exp(-t / 0.003) + 0.35 * body) * 0.16).astype(np.float32)
+
+
+def whoosh(rng: np.random.Generator, dur: float = 1.6, lo: float = 300.0, hi: float = 3800.0, gain: float = 0.22) -> tuple[np.ndarray, np.ndarray]:
+    n = int(SR * dur)
+    t = np.arange(n, dtype=np.float32) / SR
+    env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 1.4
+    raw = rng.normal(0, 1, n).astype(np.float32)
+    mid = bp_fft(raw, lo, hi) * env * gain
+    shimmer = np.sin(2.0 * np.pi * (440.0 + 380.0 * (t / dur)) * t) * env * (gain * 0.14)
+    pan = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    l = (mid + shimmer) * np.sqrt(1.0 - 0.6 * pan)
+    r = (mid + np.roll(shimmer, 180)) * np.sqrt(0.4 + 0.6 * pan)
     return l.astype(np.float32), r.astype(np.float32)
 
 
-def synth_eye_ignite() -> tuple[np.ndarray, np.ndarray]:
-    dur = 3.8
+def laser_hum(dur: float = 2.6, gain: float = 0.12) -> tuple[np.ndarray, np.ndarray]:
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    sub = synth_sub_hit(98.0, 36.7, dur, gain=0.40)
-    # Warm glass harmonic bell resolving to D major 9
+    env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 0.7
+    f = 220.0 + 310.0 * (t / dur)
+    ph = 2.0 * np.pi * np.cumsum(f) / SR
+    s = (0.7 * np.sin(ph) + 0.3 * np.sin(ph * 1.5)) * env * gain
+    return s.astype(np.float32), np.roll(s, 90).astype(np.float32)
+
+
+def final_resolve() -> tuple[np.ndarray, np.ndarray]:
+    dur = 4.6
+    n = int(SR * dur)
+    t = np.arange(n, dtype=np.float32) / SR
+    sub = sub_boom(0.48, 92.0, 36.7, dur)
+    pl, pr = synth_chord([midi_hz(m) for m in (38, 50, 57, 61, 66, 69, 76)], dur, gain=0.28, fi=0.06, fo=2.8)
     bell = (
-        0.36 * np.sin(2 * np.pi * midi_hz(74) * t) * np.exp(-t / 1.9)
-        + 0.24 * np.sin(2 * np.pi * midi_hz(78) * t) * np.exp(-t / 1.6)
-        + 0.18 * np.sin(2 * np.pi * midi_hz(81) * t) * np.exp(-t / 1.4)
-        + 0.14 * np.sin(2 * np.pi * midi_hz(88) * t) * np.exp(-t / 1.2)
-    )
-    attack = 1.0 - np.exp(-t / 0.015)
-    l = sub * 0.85 + bell * attack * 0.22
-    r = sub * 0.85 + np.roll(bell, int(SR * 0.011)) * attack * 0.22
-    return l.astype(np.float32), r.astype(np.float32)
+        0.38 * np.sin(2.0 * np.pi * midi_hz(74) * t) * np.exp(-t / 1.8)
+        + 0.25 * np.sin(2.0 * np.pi * midi_hz(81) * t) * np.exp(-t / 1.5)
+        + 0.18 * np.sin(2.0 * np.pi * midi_hz(85) * t) * np.exp(-t / 1.3)
+    ) * (1.0 - np.exp(-t / 0.01)) * 0.20
+    return (sub * 0.85 + pl + bell).astype(np.float32), (sub * 0.85 + pr + np.roll(bell, 240)).astype(np.float32)
 
 
-def stereo_reverb_ir(dur: float = 2.4, seed: int = 42) -> tuple[np.ndarray, np.ndarray]:
+def make_ir(dur: float = 1.9, seed: int = 19) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float32) / SR
-    decay = np.exp(-t / 0.62)
-    ir_l = onepole_lp(rng.normal(0, 1, n).astype(np.float32) * decay, 2600.0)
-    ir_r = onepole_lp(rng.normal(0, 1, n).astype(np.float32) * decay, 2500.0)
-    # Suppress direct impulse; keep smooth tail
-    ramp = np.clip(t / 0.025, 0.0, 1.0)
-    ir_l *= ramp
-    ir_r *= ramp
-    ir_l /= max(np.sqrt(np.sum(ir_l * ir_l)), 1e-6)
-    ir_r /= max(np.sqrt(np.sum(ir_r * ir_r)), 1e-6)
-    return ir_l, ir_r
+    d = np.exp(-t / 0.46)
+    l = lp_fft(rng.normal(0, 1, n).astype(np.float32) * d, 2900.0) * np.clip(t / 0.018, 0.0, 1.0)
+    r = lp_fft(rng.normal(0, 1, n).astype(np.float32) * d, 2800.0) * np.clip(t / 0.018, 0.0, 1.0)
+    l /= max(np.sqrt(np.sum(l * l)), 1e-6)
+    r /= max(np.sqrt(np.sum(r * r)), 1e-6)
+    return l, r
 
 
-def convolve_fft(sig: np.ndarray, ir: np.ndarray) -> np.ndarray:
-    size = 1 << int(np.ceil(np.log2(sig.shape[0] + ir.shape[0])))
-    y = np.fft.irfft(np.fft.rfft(sig, size) * np.fft.rfft(ir, size), size)
-    return y[: sig.shape[0]].astype(np.float32)
+def conv(x: np.ndarray, ir: np.ndarray) -> np.ndarray:
+    sz = 1 << int(np.ceil(np.log2(x.shape[0] + ir.shape[0])))
+    return np.fft.irfft(np.fft.rfft(x, sz) * np.fft.rfft(ir, sz), sz)[: x.shape[0]].astype(np.float32)
 
 
-def load_cues(path: Path) -> dict:
-    if not path.is_file():
-        return dict(DEFAULT_CUES)
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    out = dict(DEFAULT_CUES)
-    for k, v in raw.items():
-        if v is not None:
-            out[k] = v
-    return out
-
-
-def as_float_list(val) -> list[float]:
-    if isinstance(val, list):
-        out = []
-        for item in val:
-            if isinstance(item, (int, float)):
-                out.append(float(item))
-            elif isinstance(item, dict) and isinstance(item.get("t"), (int, float)):
-                out.append(float(item["t"]))
-            elif isinstance(item, dict) and isinstance(item.get("sec"), (int, float)):
-                out.append(float(item["sec"]))
-        return out
-    return []
-
-
-def extract_cue(cues: dict, key: str, default: float) -> float:
-    val = cues.get(key, default)
-    if isinstance(val, (int, float)):
-        return float(val)
-    if isinstance(val, dict) and isinstance(val.get("sec"), (int, float)):
-        return float(val["sec"])
-    return default
+def load_cues(p: Path) -> dict:
+    c = dict(DEFAULT_CUES)
+    if p.is_file():
+        data = json.loads(p.read_text(encoding="utf-8"))
+        for k, v in data.items():
+            if v is not None:
+                c[k] = v
+    return c
 
 
 def main() -> None:
@@ -262,156 +236,153 @@ def main() -> None:
     out_dir = film_dir / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     cues = load_cues(film_dir / "cues.json")
-    dur = float(cues.get("duration", DEFAULT_DURATION))
+    dur = float(cues.get("duration", 60.0))
+    bpm = float(cues.get("bpm", 118.0))
+    beat = 60.0 / bpm
     n = int(round(dur * SR))
+    rng = np.random.default_rng(20261228)
 
-    rng = np.random.default_rng(20261227)
-    music_l = np.zeros(n, dtype=np.float32)
-    music_r = np.zeros(n, dtype=np.float32)
-    sfx_l = np.zeros(n, dtype=np.float32)
-    sfx_r = np.zeros(n, dtype=np.float32)
+    ml = np.zeros(n, dtype=np.float32)
+    mr = np.zeros(n, dtype=np.float32)
+    sl = np.zeros(n, dtype=np.float32)
+    sr = np.zeros(n, dtype=np.float32)
 
-    # Subtle warm room tone bed (Act I 35mm atmosphere)
-    room = bandpass_fft(rng.normal(0, 1, n).astype(np.float32), 65.0, 280.0)
-    t_all = np.arange(n, dtype=np.float32) / SR
-    room_env = np.clip(t_all / 0.8, 0.0, 1.0) * np.where(t_all < 4.1, 0.018, 0.006)
-    room_env *= np.clip((dur - t_all) / 1.5, 0.0, 1.0)
-    music_l += room * room_env
-    music_r += np.roll(room, 960) * room_env
+    # Opening riser -> shutter slam
+    slam_t = float(cues.get("shutter_slam", 2.6))
+    wl, wr = whoosh(rng, max(0.8, slam_t - 0.15), 220.0, 2600.0, gain=0.18)
+    ml[: min(n, wl.shape[0])] += wl[: min(n, wl.shape[0])]
+    mr[: min(n, wr.shape[0])] += wr[: min(n, wr.shape[0])]
+    add_st(sl, sr, slam_t, shutter_slam(rng), 0.0, 1.0)
 
-    # Harmonic chord pads (Dm9 -> Bbmaj7 -> Fmaj7 -> Csus2 -> Gm9 -> Dmaj9)
-    chords = [
-        (0.0, 8.6, [38, 45, 50], 0.14, 1.4, 0.6),          # Deep D drone
-        (8.5, 6.2, [38, 50, 57, 60, 64], 0.17, 0.8, 1.2),  # Dm9
-        (14.5, 6.4, [34, 46, 53, 57, 62], 0.18, 0.8, 1.3), # Bbmaj7
-        (20.5, 6.8, [41, 48, 52, 57, 64], 0.20, 0.9, 1.4), # Fmaj7
-        (27.0, 6.4, [36, 48, 55, 57, 62], 0.20, 0.8, 1.4), # Csus2/6
-        (33.0, 7.0, [38, 45, 50, 57, 60], 0.22, 0.5, 1.3), # Dm7 driven
-        (39.8, 7.0, [34, 46, 53, 57, 60], 0.21, 0.7, 1.4), # Bbmaj9
-        (46.5, 8.2, [43, 50, 53, 58, 62], 0.16, 0.9, 1.8), # Gm9 calm archival spread
-        (54.5, 7.5, [38, 50, 57, 61, 66, 69], 0.23, 0.8, 2.2), # Dmaj9 resolution
-    ]
-    for t0, cdur, notes, gain, fi, fo in chords:
-        pl, pr = synth_pad_chord([midi_hz(m) for m in notes], cdur, gain=gain, fade_in=fi, fade_out=fo)
+    # Driving 118 BPM groove from 5.5s to 51.6s (drops cleanly for iris finale!)
+    t_b = 5.5
+    b_idx = 0
+    while t_b < 51.5:
+        if 31.0 <= t_b < 44.0 or 44.0 <= t_b < 51.5:
+            # Punchy 4-on-floor race & rapid cuts
+            add_st(ml, mr, t_b, kick(0.34 if b_idx % 4 == 0 else 0.28), 0.0, 1.0)
+            add_st(ml, mr, t_b + beat * 0.5, hat(rng, gain=0.075), 0.25 if b_idx % 2 else -0.25, 1.0)
+            if b_idx % 2 == 1:
+                add_st(ml, mr, t_b, rim_tick(rng, 1850.0, 0.11), 0.15, 1.0)
+            bass_m = 38 if (b_idx // 4) % 4 in (0, 2) else (34 if (b_idx // 4) % 4 == 1 else 41)
+            add_st(ml, mr, t_b + beat * 0.5, pulse_bass(midi_hz(bass_m), beat * 0.45, 0.22), 0.0, 1.0)
+        elif 5.5 <= t_b < 31.0:
+            # Tight mechanical precision pulse
+            if b_idx % 2 == 0:
+                add_st(ml, mr, t_b, kick(0.24), 0.0, 1.0)
+            add_st(ml, mr, t_b + beat * 0.5, hat(rng, gain=0.045), -0.2 if b_idx % 2 else 0.2, 1.0)
+            bass_m = 38 if (b_idx // 8) % 2 == 0 else 34
+            if b_idx % 1 == 0:
+                add_st(ml, mr, t_b, pulse_bass(midi_hz(bass_m), beat * 0.48, 0.17), 0.0, 1.0)
+        t_b += beat
+        b_idx += 1
+
+    # Harmonic beds (taut dark minor rising into bright Dmaj9 resolve)
+    for t0, cdur, notes, g in [
+        (slam_t, 12.6, [38, 45, 50, 57], 0.17),
+        (15.0, 8.2, [34, 46, 53, 57, 62], 0.16),
+        (23.2, 8.0, [41, 48, 52, 57, 60], 0.17),
+        (31.0, 13.0, [38, 45, 50, 57, 60, 64], 0.20),
+        (44.0, 8.0, [36, 48, 55, 57, 62], 0.19),
+    ]:
+        pl, pr = synth_chord([midi_hz(m) for m in notes], cdur, gain=g, fi=0.45, fo=0.9)
         i0 = int(round(t0 * SR))
-        cnt = min(pl.shape[0], max(0, n - i0))
-        if cnt > 0:
-            music_l[i0 : i0 + cnt] += pl[:cnt]
-            music_r[i0 : i0 + cnt] += pr[:cnt]
+        c = min(pl.shape[0], max(0, n - i0))
+        if c > 0:
+            ml[i0 : i0 + c] += pl[:c]
+            mr[i0 : i0 + c] += pr[:c]
 
-    # Delicate felt-piano ostinato (Act II–IV, rests on Act I & final lockup)
-    arp_patterns = [
-        (8.8, 19.6, 0.42, [62, 69, 72, 69, 64, 69, 67, 65], 0.13),
-        (20.6, 32.8, 0.38, [65, 69, 72, 76, 72, 69, 64, 67], 0.12),
-        (33.2, 46.2, 0.34, [62, 69, 74, 72, 69, 65, 67, 72], 0.15),
-        (47.0, 53.6, 0.65, [67, 70, 74, 69], 0.10),
-    ]
-    for t0, t1, step, pat, vel in arp_patterns:
-        t_cur = t0
-        k = 0
-        while t_cur < t1:
-            note = pat[k % len(pat)]
-            accent = 1.15 if k % 4 == 0 else 0.82
-            sig = synth_felt_piano(midi_hz(note), 1.65, vel=vel * accent, rng=rng)
-            pan = -0.35 + 0.70 * ((k % 4) / 3.0)
-            add_stereo(music_l, music_r, t_cur, sig, pan=pan, gain=1.0)
-            t_cur += step
-            k += 1
+    # Exact foley cues
+    for idx, tc in enumerate(cues.get("bayonet_clicks", [])):
+        add_st(sl, sr, float(tc), bayonet_lock(rng, 0.92 + 0.09 * idx), -0.3 + 0.3 * idx, 1.0)
 
-    # Subtle pulsing analog bass heart (Act IV benchmark confrontation: 33.0–46.4s)
-    t_b = 33.0
-    step_b = 0.68
-    idx_b = 0
-    while t_b < 46.3:
-        bass_note = 38 if (idx_b // 4) % 2 == 0 else 34
-        sig = synth_sub_hit(midi_hz(bass_note) * 1.15, midi_hz(bass_note), 0.42, gain=0.19)
-        add_stereo(music_l, music_r, t_b, sig, pan=0.0, gain=1.0)
-        t_b += step_b
-        idx_b += 1
+    dive_t = float(cues.get("ui_dive", 14.5))
+    dl, dr = whoosh(rng, 0.9, 280.0, 4200.0, 0.24)
+    i0 = int(round(dive_t * SR))
+    c = min(dl.shape[0], max(0, n - i0))
+    if c > 0:
+        sl[i0 : i0 + c] += dl[:c]
+        sr[i0 : i0 + c] += dr[:c]
 
-    # Cue-locked mechanical & optical foley
-    title_drop = extract_cue(cues, "title_drop", 4.2)
-    add_stereo(sfx_l, sfx_r, title_drop, synth_sub_hit(90.0, 36.7, 1.8, gain=0.44), 0.0, 1.0)
-    add_stereo(music_l, music_r, title_drop, synth_felt_piano(midi_hz(50), 2.8, vel=0.22, rng=rng), -0.1, 1.0)
+    # Mechanical typing burst during SiteForge
+    st_pair = cues.get("siteforge_type", [16.2, 18.0])
+    if len(st_pair) == 2:
+        t_k = float(st_pair[0])
+        while t_k < float(st_pair[1]):
+            add_st(sl, sr, t_k, key_clack(rng), rng.uniform(-0.25, 0.25), 0.9)
+            t_k += float(rng.uniform(0.055, 0.095))
 
-    for idx, t_click in enumerate(as_float_list(cues.get("bayonet_clicks")) or DEFAULT_CUES["bayonet_clicks"]):
-        add_stereo(sfx_l, sfx_r, t_click, synth_bayonet_click(rng, pitch_mul=0.94 + 0.07 * idx), -0.25 + 0.25 * idx, 0.92)
+    # Optical scan hum during DocVault
+    dv_pair = cues.get("docvault_scan", [20.8, 23.6])
+    if len(dv_pair) == 2:
+        ll, lr = laser_hum(max(0.6, float(dv_pair[1]) - float(dv_pair[0])), gain=0.11)
+        i0 = int(round(float(dv_pair[0]) * SR))
+        c = min(ll.shape[0], max(0, n - i0))
+        if c > 0:
+            sl[i0 : i0 + c] += ll[:c]
+            sr[i0 : i0 + c] += lr[:c]
+        add_st(sl, sr, float(dv_pair[1]), rim_tick(rng, 2240.0, 0.22), 0.0, 1.0)
 
-    for key, def_t in (("paper_flash_1", 18.2), ("paper_flash_2", 46.5)):
-        add_stereo(sfx_l, sfx_r, extract_cue(cues, key, def_t), synth_paper_snap(rng), 0.0, 0.85)
+    # Slop eraser blade sweep during HumanVoice
+    hv_pair = cues.get("humanvoice_wipe", [26.8, 29.0])
+    if len(hv_pair) == 2:
+        hl, hr = whoosh(rng, max(0.5, float(hv_pair[1]) - float(hv_pair[0])), 650.0, 5600.0, gain=0.22)
+        i0 = int(round(float(hv_pair[0]) * SR))
+        c = min(hl.shape[0], max(0, n - i0))
+        if c > 0:
+            sl[i0 : i0 + c] += hl[:c]
+            sr[i0 : i0 + c] += hr[:c]
 
-    prism_t = extract_cue(cues, "prism_in", 20.5)
-    pl, pr = synth_prism_sweep(2.8)
-    i0 = int(round(prism_t * SR))
-    cnt = min(pl.shape[0], max(0, n - i0))
-    if cnt > 0:
-        sfx_l[i0 : i0 + cnt] += pl[:cnt]
-        sfx_r[i0 : i0 + cnt] += pr[:cnt]
+    # Race start & Linsang finish snap
+    add_st(sl, sr, float(cues.get("race_start", 31.4)), rim_tick(rng, 1600.0, 0.24), 0.0, 1.0)
+    add_st(sl, sr, float(cues.get("linsang_finish", 32.3)), bayonet_lock(rng, 1.25), 0.0, 0.95)
+    add_st(sl, sr, float(cues.get("linsang_finish", 32.3)), sub_boom(0.32, 100.0, 46.0, 0.7), 0.0, 1.0)
 
-    for idx, t_cut in enumerate(as_float_list(cues.get("studio_cuts")) or DEFAULT_CUES["studio_cuts"]):
-        add_stereo(sfx_l, sfx_r, t_cut, synth_bayonet_click(rng, pitch_mul=1.18), 0.15 if idx % 2 else -0.15, 0.42)
+    for idx, tc in enumerate(cues.get("bench_cuts", []) + cues.get("rapid_cuts", [])):
+        add_st(sl, sr, float(tc), shutter_slam(rng) if idx >= 2 else bayonet_lock(rng, 1.15), 0.0, 0.58)
 
-    tick_notes = [62, 65, 69, 74]
-    for idx, t_tick in enumerate(as_float_list(cues.get("bench_ticks")) or DEFAULT_CUES["bench_ticks"]):
-        add_stereo(sfx_l, sfx_r, t_tick, synth_bar_tick(midi_hz(tick_notes[idx % len(tick_notes)]) * 1.5), -0.2 + 0.13 * idx, 0.72)
+    # Dramatic silence breath at 51.9s -> Final Monogram Dmaj9 + Vermilion Eye Chime
+    breath = np.ones(n, dtype=np.float32)
+    b0, b1 = int(SR * 51.85), int(SR * 52.35)
+    if b1 < n:
+        breath[b0:b1] = np.linspace(1.0, 0.08, b1 - b0, dtype=np.float32)
+    ml *= breath
+    mr *= breath
 
-    # Final ember-eye ignition
-    eye_t = extract_cue(cues, "eye_ignite", 56.6)
-    el, er = synth_eye_ignite()
+    eye_t = float(cues.get("eye_ignite", 55.6))
+    fl, fr = final_resolve()
     i0 = int(round(eye_t * SR))
-    cnt = min(el.shape[0], max(0, n - i0))
-    if cnt > 0:
-        sfx_l[i0 : i0 + cnt] += el[:cnt]
-        sfx_r[i0 : i0 + cnt] += er[:cnt]
+    c = min(fl.shape[0], max(0, n - i0))
+    if c > 0:
+        sl[i0 : i0 + c] += fl[:c]
+        sr[i0 : i0 + c] += fr[:c]
 
-    # Lush stereo convolution reverb on music + subtle send on SFX
-    ir_l, ir_r = stereo_reverb_ir(2.2)
-    wet_ml = convolve_fft(music_l, ir_l)
-    wet_mr = convolve_fft(music_r, ir_r)
-    wet_sl = convolve_fft(sfx_l, ir_l)
-    wet_sr = convolve_fft(sfx_r, ir_r)
+    ir_l, ir_r = make_ir()
+    wml, wmr = conv(ml, ir_l), conv(mr, ir_r)
+    wsl, wsr = conv(sl, ir_l), conv(sr, ir_r)
+    mix_l = 0.76 * ml + 0.24 * wml + 0.88 * sl + 0.14 * wsl
+    mix_r = 0.76 * mr + 0.24 * wmr + 0.88 * sr + 0.14 * wsr
 
-    mix_l = 0.74 * music_l + 0.34 * wet_ml + 0.88 * sfx_l + 0.18 * wet_sl
-    mix_r = 0.74 * music_r + 0.34 * wet_mr + 0.88 * sfx_r + 0.18 * wet_sr
+    t_all = np.arange(n, dtype=np.float32) / SR
+    env = np.clip(t_all / 0.12, 0.0, 1.0) * np.clip((dur - t_all) / 1.4, 0.0, 1.0)
+    mix_l = np.tanh(mix_l * env * 1.12) * 0.92
+    mix_r = np.tanh(mix_r * env * 1.12) * 0.92
+    pcm = np.clip(np.stack([mix_l, mix_r], axis=1) * 32767.0, -32767.0, 32767.0).astype("<i2")
 
-    # Clean master fade-in (0.2s) & tail fade-out (1.6s) + gentle analog saturation
-    fade_in = np.clip(t_all / 0.2, 0.0, 1.0)
-    fade_out = np.clip((dur - t_all) / 1.6, 0.0, 1.0)
-    env_m = fade_in * (fade_out * fade_out * (3.0 - 2.0 * fade_out))
-    mix_l = np.tanh(mix_l * env_m * 1.08) * 0.92
-    mix_r = np.tanh(mix_r * env_m * 1.08) * 0.92
-
-    stereo = np.stack([mix_l, mix_r], axis=1)
-    pcm = np.clip(stereo * 32767.0, -32767.0, 32767.0).astype("<i2")
-
-    raw_wav = out_dir / "score_raw.wav"
-    with wave.open(str(raw_wav), "wb") as wf:
+    raw = out_dir / "score_raw.wav"
+    with wave.open(str(raw), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes(pcm.tobytes())
 
-    master_wav = out_dir / "score_master.wav"
+    master = out_dir / "score_master.wav"
     subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(raw_wav),
-            "-af",
-            "loudnorm=I=-14:TP=-1.5:LRA=9",
-            "-ar",
-            str(SR),
-            "-ac",
-            "2",
-            str(master_wav),
-        ],
+        ["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", "loudnorm=I=-14:TP=-1.5:LRA=8", "-ar", str(SR), "-ac", "2", str(master)],
         check=True,
     )
-    print(f"wrote {raw_wav} ({raw_wav.stat().st_size // 1024} KB)")
-    print(f"wrote {master_wav} ({master_wav.stat().st_size // 1024} KB)")
+    print(f"wrote {raw} ({raw.stat().st_size // 1024} KB)")
+    print(f"wrote {master} ({master.stat().st_size // 1024} KB)")
 
 
 if __name__ == "__main__":

@@ -1,440 +1,876 @@
-'use strict';
+import * as THREE from './assets/three.module.min.js'
 
-function createFilm(canvas, images, cue) {
-  const ctx = canvas.getContext('2d', { alpha: false });
-  const black = '#0B0B0A', paper = '#FAF8F4', ink = '#141413';
-  const ivory = '#EFE9DE', ember = '#D9643A', ash = '#B6B2A9';
-  const sans = '"Adwaita Sans", "Liberation Sans", sans-serif';
-  const mono = '"JetBrainsMono Nerd Font Mono", "Adwaita Mono", monospace';
-  let w, h, portrait, margin, width, t;
+const ink = '#09090B',
+  paper = '#F5F2EB',
+  red = '#E84C22',
+  grey = '#aaa9a6',
+  green = '#147656'
+const serif = 'InstrumentSerif',
+  italic = 'italic 400',
+  mono = 'GeistMono'
+const tau = 2 * Math.PI,
+  { sin, cos } = Math
+const clamp = (x) => Math.min(1, Math.max(0, x))
+const ramp = (x, a, b) => clamp((x - a) / (b - a))
+const smooth = (x) => x * x * (3 - 2 * x)
+const ease = (x, a, b) => smooth(ramp(x, a, b))
+const out = (x) => 1 - (1 - clamp(x)) ** 4
+const noise = (i) => Math.abs(sin(i * 78.233 + 4.5) * 43758.5453) % 1
+const hud = document.querySelector('#hud'),
+  c = hud.getContext('2d')
+const gl = document.querySelector('#gl')
+const renderer = new THREE.WebGLRenderer({
+  canvas: gl,
+  antialias: true,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance',
+})
+renderer.setPixelRatio(1)
+renderer.setClearColor(ink)
+const scene = new THREE.Scene(),
+  camera = new THREE.PerspectiveCamera(34, 1, 0.05, 80)
+let W, H, X, Y, V
 
-  const clamp = x => Math.max(0, Math.min(1, x));
-  const phase = (start, duration) => clamp((t - start) / duration);
-  const cubic = (a, b, u) => 3*u*(1-u)*((1-u)*a + u*b) + u*u*u;
-  // Invert the time component of cubic-bezier(.22,.04,.18,1).
-  function ease(x) {
-    if (x <= 0 || x >= 1) return clamp(x);
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 18; i++) {
-      const u = (lo + hi) / 2;
-      if (cubic(.22, .18, u) < x) lo = u;
-      else hi = u;
-    }
-    return cubic(.04, 1, (lo + hi) / 2);
-  }
-  const rise = (start, duration = .65) => ease(phase(start, duration));
-  function layer(alpha, draw) {
-    if (alpha <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= clamp(alpha);
-    draw();
-    ctx.restore();
-  }
-  function rect(x, y, a, b, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, a, b);
-  }
-  function line(x, y, endX, endY, color, weight = 2) {
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(endX, endY);
-    ctx.lineWidth = weight;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }
-  function dot(x, y, r, color) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2*Math.PI);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-  function type(str, x, y, size, color = ivory, max = width, align = 'left', face = sans, weight = 500) {
-    ctx.textAlign = align;
-    ctx.fillStyle = color;
-    ctx.font = weight + ' ' + size + 'px ' + face;
-    const measured = ctx.measureText(str).width;
-    if (measured > max) ctx.font = weight + ' ' + (size * max / measured) + 'px ' + face;
-    ctx.fillText(str, x, y);
-  }
-  const code = (s, x, y, size, color = ash, max = width, align = 'left') =>
-    type(s, x, y, size, color, max, align, mono, 400);
-  const center = (s, y, size, color = ivory) => type(s, w/2, y, size, color, width, 'center');
-
-  // One seeded silver-grain tile. Only the sampling origin changes per frame.
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 256;
-  const off = tile.getContext('2d');
-  const pixels = off.createImageData(256, 256);
-  let seed = 1947;
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = seed >>> 24;
-    pixels.data[i+3] = 255;
-  }
-  off.putImageData(pixels, 0, 0);
-  const grain = ctx.createPattern(tile, 'repeat');
-  function opening() {
-    const p = phase(0, 4);
-    const scale = (portrait ? .87 : 1) * (1 + .07*p);
-    const height = portrait ? 910 : w/2.39;
-    const top = (h-height)/2;
-    layer(1, () => {
-      ctx.beginPath();
-      ctx.rect(0, top, w, height);
-      ctx.clip();
-      ctx.drawImage(images.humanist_laptop, portrait ? w/2-1290*scale : 1080*(1-scale),
-        h/2-540*scale, 1920*scale, 1080*scale);
-      const frame = Math.round(t*60);
-      layer(.038, () => {
-        ctx.translate(-(frame*73 % 256), -(frame*131 % 256));
-        rect(0, 0, w+256, h+256, grain);
-      });
-    });
-    layer(rise(.48, 1.1) * (1-phase(3.65, .35)), () => {
-      if (portrait) {
-        type('What does real', margin, 280, 76);
-        type('intelligence weigh?', margin, 366, 76);
-      } else type('What does real intelligence weigh?', margin, top+height-82, 46);
-    });
-  }
-  function title() {
-    const start = cue.title_drop;
-    const p = rise(start, .62), open = rise(start+.19, .87);
-    const y = portrait ? 1110 : 650;
-    line(margin, y, margin+width*p, y, ember, 3);
-    layer(open, () => {
-      ctx.beginPath();
-      ctx.rect(0, y-550*open, w, 550);
-      ctx.clip();
-      ctx.translate(0, 90*(1-open));
-      if (portrait) {
-        type('We built', margin, 826, 179);
-        type('1 Gigabyte.', margin, 1030, 188);
-      } else type('We built 1 Gigabyte.', margin, 563, 186);
-    });
-    layer(rise(start+.64), () => code('Twarga AI Labs · Linsang v1.0', margin, y+83, portrait ? 40 : 31));
-  }
-
-  const lenses = [
-    ['35mm', 'SiteForge', 1465, 605, 'DeltaLock rev 4 · score 1.00'],
-    ['50mm', 'DocVault', 1568, 350, 'Fixed-point cents · 0¢ drift'],
-    ['85mm', 'HumanVoice', 1710, 494, 'v2-clean · 0 hashtags · 0 em-dashes']
-  ];
-  function mount(x, y, radius, age) {
-    const pulse = ease(age/.85);
-    layer(1-pulse, () => {
-      ctx.translate(x, y);
-      ctx.scale(1, .5);
-      const r = radius*(1+.48*pulse);
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, 2*Math.PI);
-      ctx.strokeStyle = ember;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      for (let i = 0; i < 48; i++) {
-        ctx.rotate(Math.PI/24);
-        line(r+5, 0, r+(i%6 ? 13 : 26), 0, ivory, 2);
-      }
-    });
-  }
-  function camera() {
-    const start = cue.camera_in, p = phase(start, cue.paper_flash_1-start);
-    const s = 1+.055*p;
-    const x = portrait ? w/2-1345*s : -1480*(s-1);
-    const y = (portrait ? 848 : 540)-520*s;
-    layer(rise(start, .96), () => {
-      ctx.drawImage(images.hero_camera_body, x, y, 1920*s, 1080*s);
-      if (portrait) {
-        for (const [a,b] of [[y,y+175],[y+1080*s,y+865*s]]) {
-          const fade = ctx.createLinearGradient(0,a,0,b);
-          fade.addColorStop(0, black);
-          fade.addColorStop(1, '#0B0B0A00');
-          rect(0, a, w, b-a, fade);
-        }
-      }
-    });
-    const base = portrait ? 216 : 341;
-    layer(rise(start+.35), () => {
-      type('LiquidAI/LFM3-1.7B', margin, base, portrait ? 82 : 67, ivory, portrait ? width : 730);
-      code('1.05 GB · Q4_K_M · 0 GPU', margin, base+68, portrait ? 40 : 32);
-    });
-    const endX = x+1000*s, endY = y+334*s;
-    const bendY = base+120;
-    const draw = rise(start+.44, 1.25);
-    layer(draw, () => {
-      const elbow = portrait ? endX : 747;
-      line(margin, bendY, margin+(elbow-margin)*clamp(draw*1.6), bendY, ash, 1.5);
-      const q = clamp((draw-.625)/.375);
-      line(elbow, bendY, elbow+(endX-elbow)*q, bendY+(endY-bendY)*q, ash, 1.5);
-      dot(endX, endY, 5*q, ember);
-    });
-    lenses.forEach(([mm,name,cx,cy], i) => {
-      const beat = cue.bayonet_clicks[i];
-      if (t < beat) return;
-      mount(x+cx*s, y+cy*s, [101,86,104][i]*s, t-beat);
-      const a = rise(beat, .43);
-      const baseline = portrait ? 1410+i*116 : 600+i*86;
-      layer(a, () => {
-        const left = margin+28*(1-a);
-        code(mm, left, baseline, portrait ? 42 : 33, ember);
-        code('· '+name+'.lnsg · 30.7 MiB', left+(portrait ? 130 : 104), baseline,
-          portrait ? 42 : 33, ivory, portrait ? width-140 : 643);
-      });
-    });
-  }
-  function spread() {
-    rect(0, 0, w, h, paper);
-    const y = portrait ? 782 : 495;
-    dot(margin+12, y-190, 12, ember);
-    type('One camera body.', margin, y, portrait ? 106 : 119, ink);
-    layer(rise(cue.paper_flash_1+.13, .48), () => {
-      if (portrait) {
-        type('Interchangeable', margin, y+148, 112, ink);
-        type('intelligence.', margin, y+280, 112, ink);
-      } else type('Interchangeable intelligence.', margin, y+151, 119, ink);
-    });
-  }
-
-  function prism() {
-    const start = cue.prism_in;
-    const s = (portrait ? .93 : 1) + .095*phase(start, 3.5);
-    const cy = portrait ? 896 : 540;
-    layer(1, () => {
-      ctx.translate(w/2, cy);
-      ctx.scale(s, s);
-      ctx.translate(-960, -540);
-      // Expose the glass first, then carry the light through both faces.
-      ctx.globalAlpha = .23;
-      ctx.drawImage(images.optics_prism, 0, 0);
-      ctx.globalAlpha = 1;
-      const front = 1930*phase(start, 1.24);
-      layer(1, () => {
-        ctx.beginPath();
-        ctx.rect(0, 0, front, 1080);
-        ctx.clip();
-        ctx.drawImage(images.optics_prism, 0, 0);
-        ctx.globalCompositeOperation = 'screen';
-        const energy = .22+.45*Math.exp(-((t-start-1.2)**2)/.35);
-        line(0, 540, 802, 540, ember, 5);
-        [[480,509,218,362,'#FFDEC0'],[514,544,477,614,'#FFF2D0'],[548,582,730,870,'#EDA34D']]
-          .forEach(([a,b,c,d,color],i) => {
-            layer(energy*rise(start+.7+i*.09), () => {
-              ctx.beginPath();
-              ctx.moveTo(1110,a);
-              ctx.lineTo(1920,c);
-              ctx.lineTo(1920,d);
-              ctx.lineTo(1110,b);
-              ctx.closePath();
-              ctx.fillStyle = color;
-              ctx.fill();
-            });
-          });
-      });
-    });
-    if (portrait) {
-      for (const edge of [-1, 1]) {
-        const y = cy+edge*540*s;
-        const fade = ctx.createLinearGradient(0,y,0,y-edge*140);
-        fade.addColorStop(0, black);
-        fade.addColorStop(1, '#0B0B0A00');
-        rect(0,y,w,-edge*140,fade);
-      }
-    }
-    layer(rise(start+1), () => code('route_probe · 20.6 KB · 10/10 unseen',
-      w/2, portrait ? 1570 : 962, portrait ? 42 : 28, ivory, width, 'center'));
-  }
-
-  function studio(i) {
-    const [mm, name,,, detail] = lenses[i];
-    const p = phase(cue.studio_cuts[0], cue.bench_in-cue.studio_cuts[0]);
-    const shot = images['studio_'+name.toLowerCase()];
-    const size = portrait ? width-18 : 1336;
-    const left = (w-size)/2, top = portrait ? 590 : 53;
-    const height = size*.625;
-    const light = ctx.createRadialGradient(w/2,top+height*.42,0,w/2,top+height*.42,w*.65);
-    light.addColorStop(0,'#403B33');
-    light.addColorStop(1,black);
-    rect(0,0,w,h,light);
-    layer(1, () => {
-      ctx.translate(w/2,top+height/2);
-      const z = 1+.018*p;
-      ctx.scale(z,z);
-      ctx.translate(-w/2,-top-height/2);
-      ctx.beginPath();
-      ctx.roundRect(left, top, size, height, 15);
-      ctx.shadowColor = '#000B';
-      ctx.shadowBlur = 42;
-      ctx.shadowOffsetY = 16;
-      ctx.fillStyle = black;
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.clip();
-      ctx.drawImage(shot,left,top,size,height);
-      ctx.strokeStyle = '#FFFFFF42';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    });
-    const labelY = portrait ? 1348 : 994;
-    if (portrait) code('Linsang Studio v1.0', left, 462, 38);
-    rect(left, labelY-(portrait ? 75 : 35), 5, portrait ? 78 : 37, ember);
-    type(mm+' · '+name, left+28, labelY, portrait ? 88 : 46, ivory, portrait ? width-28 : 520);
-    layer(rise(cue.studio_cuts[i], .34), () => {
-      if (portrait) code(detail,left,labelY+102,42,ivory);
-      else code(detail,left+size,labelY-4,31,ash,size-540,'right');
-    });
-  }
-
-  const charts = [
-    {
-      title: 'DocVault 200',
-      rows: [
-        ['Linsang 1.7B',98,'1.22 s'], ['Gemma-4-12B (11.96B)',76.5,'9.14 s'],
-        ['Qwen3-14B (14.77B)',60,'7.91 s'], ['Raw LFM3-1.7B',56.5,'']
-      ],
-      notes: ['Colab T4 · zero-shot NF4 rivals', '196/200 vs 153/200 vs 120/200']
-    },
-    {
-      title: 'SiteForge Patch',
-      rows: [
-        ['Linsang 1.7B',90,'18/20'], ['Gemma-4-12B',40,'8/20'],
-        ['Qwen3-14B',30,'6/20'], ['Raw LFM3-1.7B',10,'2/20']
-      ],
-      notes: ['Full DeltaLock schema supplied to all']
-    },
-    {
-      title: 'HumanVoice 71', subtitle: 'Zero Closed-LLM Data',
-      rows: [
-        ['gemma-4-12B',100,''], ['Linsang 1.7B v2-clean',93,''],
-        ['Qwen3-14B',77.5,''], ['Raw LFM3-1.7B',2.8,'']
-      ],
-      notes: ['Linsang · 0.00 hashtags / emojis / em-dashes', '96.2% strict53 win vs raw']
-    }
-  ];
-  function benchmark(i) {
-    const { title, subtitle, rows, notes } = charts[i];
-    const start = i ? cue.bench_ticks[i] : cue.bench_in;
-    const first = portrait ? 533 : 329, step = portrait ? 252 : 151;
-    const bar = portrait ? 81 : 44;
-    const right = w-margin;
-    type(title, margin, portrait ? 231 : 166, portrait ? 110 : 105, ivory, portrait ? width : 1030);
-    if (subtitle) {
-      code(subtitle, portrait ? margin : right, portrait ? 310 : 157,
-        portrait ? 39 : 32, ash, portrait ? width : 600, portrait ? 'left' : 'right');
-    }
-    for (let k = 0; k <= 20; k++) {
-      const x = margin+width*k/20;
-      for (let j = 0; j < 4; j++) {
-        const y = first+step*j+bar;
-        const len = k%5 ? 6 : 13;
-        line(x,y-len,x,y+len+14,'#494843',1.5);
-      }
-    }
-    rows.forEach(([name, score, extra], j) => {
-      const y = first+j*step;
-      const ours = name.startsWith('Linsang');
-      const color = ours ? ember : ivory;
-      const p = rise(start+.085*j, i ? 1.02 : cue.bench_ticks[0]-start);
-      type(name, margin, y, portrait ? 52 : 47, color, portrait ? width-300 : 950);
-      if (extra) code(extra, portrait ? margin : right-304, portrait ? y+52 : y-3,
-        portrait ? 33 : 32, ash, 270, portrait ? 'left' : 'right');
-      code((score*p).toFixed(1)+'%', right, y, portrait ? 76 : 68, color, 286, 'right');
-      rect(margin,y+bar,width,16,'#302F2C');
-      rect(margin,y+bar,width*score*p/100,16,ours ? ember : '#ABA89F');
-    });
-    const foot = portrait ? 1582 : 958;
-    if (i === 2) code('Clean pass',margin,portrait ? 398 : 226,portrait ? 32 : 26);
-    if (portrait || i === 2) {
-      notes.forEach((s,j) => layer(i === 2 && j ? rise(cue.bench_ticks[3],.35) : 1,
-        () => code(s,margin,foot+j*(portrait ? 62 : 44),portrait ? 36 : 27)));
-    } else code(notes.join(' · '),margin,foot,28);
-  }
-
-  const metrics = [
-    [1252,0,' MiB','Idle CPU RAM (i7-10610U, 0 GPU)'],
-    [18.35,2,' tok/s','Raw CPU generation'],
-    [3.21,2,'x','PrefixFreeze TTFT speedup'],
-    [4.64,2,' ms','Offline MicroIndex KB (<= 450 tok)']
-  ];
-  function hardware() {
-    rect(0,0,w,h,paper);
-    const column = portrait ? width : (width-86)/2;
-    metrics.forEach(([value, digits, unit, label],i) => {
-      const x = margin+(portrait ? 0 : i%2*(column+86));
-      const y = portrait ? 179+i*347 : 132+Math.floor(i/2)*350;
-      const p = rise(cue.paper_flash_2+i*.48,1.35);
-      line(x,y,x+column,y,ink);
-      const number = (value*p).toFixed(digits).replace(/^(\d)(\d{3})$/, '$1,$2');
-      code(number+unit,x,y+(portrait ? 166 : 151),portrait ? 135 : 110,ink,column);
-      type(label,x,y+(portrait ? 246 : 231),portrait ? 47 : 38,ink,column);
-    });
-    const y = portrait ? 1566 : 890;
-    line(margin,y,w-margin,y,ink);
-    type('Built for bounded craft, not trillion-parameter trivia.',margin,y+72,portrait ? 41 : 42,ink);
-    code('Audited: 0 critical · 0 high · 0 medium.',margin,y+133,portrait ? 35 : 28,ink);
-  }
-  // Original 32-unit Studio mark, in tail-to-head drawing order.
-  const segments = [
-    new Path2D('M2.5 21.5C5.5 21.5 7.2 19.8 8.8 17.5L10.6 18.9C8.6 21.8 6.2 23.8 2.5 23.8V21.5Z'),
-    new Path2D('M9.6 15.8C11.4 13.4 13.4 11.8 15.6 11.0L13.2 17.4L9.8 24.0H7.1L10.8 17.2L9.6 15.8Z'),
-    new Path2D('M16.9 10.6C18.6 10.2 20.3 10.1 21.9 10.3L19.2 16.7C17.6 16.6 16.1 16.8 14.6 17.2L16.9 10.6Z'),
-    new Path2D('M23.2 10.5L25.0 9.0L25.8 10.6L29.5 12.2L26.8 14.4L23.6 13.9L22.0 16.9L26.4 24.0H23.4L19.8 17.6L23.2 10.5Z'),
-  ];
-  function lockup() {
-    const start = cue.lockup_in;
-    const cy = portrait ? 702 : 359;
-    const scale = portrait ? 20 : 15;
-    layer(1, () => {
-      ctx.translate(w/2,cy);
-      ctx.scale(scale,scale);
-      ctx.translate(-16,-16.5);
-      segments.forEach((path,i) => {
-        const a = rise(start+.39*i,.79);
-        layer(a*(i ? 1 : .55), () => {
-          ctx.clip(path);
-          const x = [2,7,14,19][i];
-          rect(x,8,12*a,18,ivory);
-        });
-      });
-      if (t >= cue.eye_ignite) {
-        const pulse = 1-rise(cue.eye_ignite,.46);
-        dot(25.8,11.9,1.05+.16*pulse,ember);
-        layer(pulse, () => line(23.6,11.9,28,11.9,ivory,.09));
-      }
-    });
-    const baseline = portrait ? 1095 : 677;
-    layer(rise(cue.eye_ignite+.08), () => center('Linsang v1.0',baseline,portrait ? 148 : 117));
-    layer(rise(cue.eye_ignite+.34), () => center('Twarga AI Labs',baseline+101,portrait ? 62 : 50));
-    layer(rise(cue.eye_ignite+.62), () => {
-      if (portrait) {
-        code('MIT OR Apache-2.0',w/2,1397,37,ash,width,'center');
-        code('github.com/Twarga/linsang',w/2,1465,37,ash,width,'center');
-      } else code('MIT OR Apache-2.0 · github.com/Twarga/linsang',w/2,915,31,ash,width,'center');
-    });
-    layer(phase(cue.duration-.8,.8), () => rect(0,0,w,h,black));
-  }
-
-  return function setFrame(seconds, aspect) {
-    portrait = aspect === '9x16';
-    w = portrait ? 1080 : 1920;
-    h = portrait ? 1920 : 1080;
-    margin = portrait ? 72 : 132;
-    width = w-2*margin;
-    t = Math.max(0,Math.min(seconds,cue.duration));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    ctx.imageSmoothingQuality = 'high';
-    rect(0,0,w,h,black);
-    if (t < 4) opening();
-    else if (t < cue.title_drop) return;
-    else if (t < cue.camera_in) title();
-    else if (t < cue.paper_flash_1) camera();
-    else if (t < cue.prism_in) spread();
-    else if (t < cue.studio_cuts[0]) prism();
-    else if (t < cue.bench_in) studio(cue.studio_cuts.findLastIndex(cut => t >= cut));
-    else if (t < cue.paper_flash_2) benchmark(t < cue.bench_ticks[1] ? 0 : t < cue.bench_ticks[2] ? 1 : 2);
-    else if (t < cue.lockup_in) hardware();
-    else lockup();
-  };
+function group(parent) {
+  const g = new THREE.Group()
+  parent.add(g)
+  return g
 }
+function mesh(parent, geo, mat, z = 0) {
+  const m = new THREE.Mesh(geo, mat)
+  m.position.z = z
+  parent.add(m)
+  return m
+}
+function light(color, power, x, y, z) {
+  const l = new THREE.DirectionalLight(color, power)
+  l.position.set(x, y, z)
+  scene.add(l)
+  return l
+}
+scene.add(new THREE.HemisphereLight(0xe2edff, 0x796a60, 1.05))
+const key = light(0xd9eaff, 4, -4, 5, 3)
+light(0xffe2bd, 2, 4, -2, 4)
+light(red, 8, 3, 1, -2)
+
+// Axial machining striations and broad softbox reflections.
+const brush = document.createElement('canvas')
+brush.width = brush.height = 256
+const b = brush.getContext('2d')
+for (let i = 0; i < 256; i++) {
+  const v = 150 + noise(i) * 100
+  b.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'
+  b.fillRect(0, i, 256, 1)
+}
+const texture = new THREE.CanvasTexture(brush)
+texture.wrapT = THREE.RepeatWrapping
+texture.repeat.y = 5
+function titanium(color, roughness = 0.32, metalness = 0.86) {
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness,
+    roughnessMap: texture,
+    side: THREE.DoubleSide,
+  })
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 r = reflect(-normalize(vViewPosition), normal);
+      float box = smoothstep(.72,.98,abs(r.x*.82+r.y*.57));
+      float strip = smoothstep(.92,.998,abs(r.y*.96-r.x*.28));
+      outgoingLight += diffuseColor.rgb*(box*vec3(1.3,1.6,2.)+strip*1.9);
+      #include <opaque_fragment>`,
+    )
+  }
+  return mat
+}
+const body = titanium(0x45474d),
+  edge = titanium(0x9c9b97, 0.25, 0.91),
+  black = titanium(0x24262b, 0.37)
+const flat = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+const signal = flat(red),
+  enamel = flat('#d9d4c9')
+const glass = new THREE.MeshPhysicalMaterial({
+  color: 0x102034,
+  metalness: 0.48,
+  roughness: 0.16,
+  clearcoat: 1,
+  clearcoatRoughness: 0.09,
+})
+glass.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    vec3 reflected = reflect(-normalize(vViewPosition), normal);
+    float film = dot(reflected,normalize(vec3(.4,.8,.24)));
+    outgoingLight += vec3(.055,.12,.17)*smoothstep(.35,.66,film)
+      + vec3(.19,.095,.043)*smoothstep(.87,.99,-film);
+    #include <opaque_fragment>`,
+  )
+}
+function turn(g, m, points, arc = tau) {
+  const geo = new THREE.LatheGeometry(
+    points.map(([r, z]) => new THREE.Vector2(r, z)),
+    Math.ceil((112 * arc) / tau),
+    0,
+    arc,
+  )
+  return mesh(g, geo.rotateX(Math.PI / 2), m)
+}
+function ring(g, m, r, R, z, d) {
+  return turn(g, m, [
+    [r, z - d],
+    [R - 0.025, z - d],
+    [R, z - d + 0.02],
+    [R, z - 0.025],
+    [R - 0.025, z],
+    [r + 0.018, z],
+    [r, z - 0.018],
+    [r, z - d],
+  ])
+}
+function ticks(g, m, n, r, z, width, length, depth) {
+  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(), m, n)
+  const o = new THREE.Object3D()
+  for (let i = 0; i < n; i++) {
+    const a = (i * tau) / n,
+      l = length * (i % 5 || depth > 0.05 ? 1 : 2)
+    o.position.set(-sin(a) * (r - l / 2), cos(a) * (r - l / 2), z)
+    o.rotation.z = a
+    o.scale.set(width, l, depth)
+    o.updateMatrix()
+    inst.setMatrixAt(i, o.matrix)
+  }
+  g.add(inst)
+}
+const rig = group(scene),
+  core = group(rig)
+ring(core, body, 1.19, 2.05, 0, 0.94)
+ring(core, black, 1.24, 2.09, -0.16, 0.49)
+ticks(core, body, 144, 2.117, -0.4, 0.047, 0.052, 0.42)
+ring(core, edge, 1.86, 2.025, 0.045, 0.09)
+ring(core, black, 1.39, 1.85, 0.058, 0.08)
+ticks(core, enamel, 120, 1.805, 0.062, 0.012, 0.096, 0.008)
+ring(core, signal, 1.348, 1.385, 0.065, 0.07)
+ring(core, edge, 1.195, 1.34, 0.09, 0.09)
+for (let i = 0; i < 3; i++) {
+  turn(
+    core,
+    edge,
+    [
+      [1.2, 0.08],
+      [1.2, 0.15],
+      [1.32, 0.15],
+      [1.35, 0.12],
+      [1.35, 0.08],
+    ],
+    1.18,
+  ).rotation.z = (i * tau) / 3 - 0.59
+}
+mesh(core, new THREE.SphereGeometry(0.073, 24, 12), signal, 0.077).position.y = 1.925
+const iris = group(rig)
+const blades = []
+for (let i = 0; i < 9; i++) {
+  const pivot = group(iris)
+  pivot.rotation.z = (i * tau) / 9
+  const shape = new THREE.Shape()
+  shape.moveTo(0.32, 0)
+  shape.quadraticCurveTo(0.02, 0.78, -1.42, 0.04)
+  shape.quadraticCurveTo(-0.82, -0.12, -0.34, -0.92)
+  shape.quadraticCurveTo(0.24, -0.78, 0.32, 0)
+  const blade = mesh(
+    pivot,
+    new THREE.ShapeGeometry(shape, 24),
+    titanium(0x383b41 + i * 0x030303, 0.36, 0.79),
+    -0.04,
+  )
+  blade.position.x = 1.32
+  blade.rotation.x = 0.068
+  blades.push(blade)
+}
+function aperture(open) {
+  for (const blade of blades) blade.rotation.z = open * 1.15
+  iris.rotation.z = open * 1.38
+}
+function optic(g, r, z) {
+  turn(
+    g,
+    glass,
+    Array.from({ length: 19 }, (_, j) => [(r * j) / 18, z + 0.115 * (1 - (j / 18) ** 2)]),
+  )
+  for (let i = 0; i < 5; i++) ring(g, black, r + i * 0.049, r + 0.05 + i * 0.049, z + 0.034 * i, 0.075)
+}
+optic(core, 0.94, -0.54)
+// Engraved focal lengths follow the barrel face through the full twist.
+function engraving(g, title, h) {
+  const face = document.createElement('canvas')
+  face.width = face.height = 768
+  const ctx = face.getContext('2d')
+  ctx.translate(384, 384)
+  ctx.font = '500 19px GeistMono'
+  ctx.fillStyle = paper
+  ctx.textAlign = 'center'
+  for (const [j, ch] of Array.from(title).entries()) {
+    ctx.save()
+    ctx.rotate(Math.PI + (j - title.length / 2) * 0.046)
+    ctx.fillText(ch, 0, -284)
+    ctx.restore()
+  }
+  const map = new THREE.CanvasTexture(face)
+  map.colorSpace = THREE.SRGBColorSpace
+  mesh(
+    g,
+    new THREE.PlaneGeometry(3.38, 3.38),
+    new THREE.MeshBasicMaterial({ map, alphaTest: 0.32 }),
+    h + 0.062,
+  )
+}
+const names = ['SiteForge', 'DocVault', 'HumanVoice'],
+  focal = [35, 50, 85]
+const barrels = names.map((name, i) => {
+  const g = group(rig),
+    h = 0.99 + i * 0.24
+  ring(g, edge, 1.05, 1.31, 0.23, 0.16)
+  ring(g, body, 1.04, 1.61, h, 0.79 + i * 0.24)
+  ring(g, signal, 1.54, 1.63, 0.31, 0.065)
+  ring(g, black, 1.36, 1.665, h - 0.12, h - 0.51)
+  ticks(g, body, 120, 1.69, (h + 0.27) / 2, 0.046, 0.06, h - 0.58)
+  ring(g, edge, 1.55, 1.64, h + 0.035, 0.075)
+  ring(g, black, 1.24, 1.54, h + 0.048, 0.078)
+  ticks(g, enamel, 90, 1.506, h + 0.055, 0.013, 0.059, 0.009)
+  optic(g, 1, h - 0.14)
+  engraving(g, 'LINSANG   /   ' + name.toUpperCase() + '   ·   ' + focal[i] + 'mm', h)
+  mesh(g, new THREE.BoxGeometry(0.06, 0.19, 0.014), signal, h + 0.064).position.y = 1.38
+  const anchor = group(g)
+  anchor.position.set(0, 1.38, h + 0.08)
+  return { g, anchor, h }
+})
+const cloud = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), body, 280)
+cloud.frustumCulled = false
+scene.add(cloud)
+const node = new THREE.Object3D()
+function drift(t) {
+  const collapse = ease(t, 1.86, 2.6)
+  for (let i = 0; i < 280; i++) {
+    const a = i * 2.4 + t * (0.22 + noise(i) * 0.36) + collapse * 1.7
+    const r = (2.14 + noise(i + 1) * 5) * (1 - collapse)
+    node.position.set(cos(a) * r, sin(a) * r, (noise(i + 2) * 9 - 4) * (1 - collapse))
+    node.rotation.set(a, t + i, a * 0.4)
+    node.scale.setScalar((0.022 + noise(i + 3) * 0.105) * (1 - collapse))
+    node.updateMatrix()
+    cloud.setMatrixAt(i, node.matrix)
+  }
+  cloud.instanceMatrix.needsUpdate = true
+}
+
+// Same 64-unit construction as the brand SVG, with Y inverted in world space.
+const badge = group(scene)
+const theta = Math.asin(22.93 / 28)
+for (let i = 0; i < 3; i++) {
+  const arc = group(badge)
+  arc.rotation.z = (i * tau) / 3
+  const band = mesh(arc, new THREE.RingGeometry(24.5, 31.5, 80, 1, Math.PI / 2 - theta, 2 * theta), edge)
+  band.position.y = 15.48 - 28 * cos(theta)
+}
+const disk = new THREE.Shape()
+disk.absarc(0, 0, 21, 0, tau)
+const slit = new THREE.Path()
+slit.moveTo(0, 19)
+slit.quadraticCurveTo(-15, 0, 0, -19)
+slit.quadraticCurveTo(15, 0, 0, 19)
+disk.holes.push(slit)
+mesh(badge, new THREE.ShapeGeometry(disk, 64), edge)
+const arcPath = new Path2D('M9.07 16.52a28 28 0 0 1 45.86 0')
+const diskPath = new Path2D('M32 11a21 21 0 1 1 0 42 21 21 0 1 1 0-42Zm0 2Q17 32 32 51q15-19 0-38Z')
+function mark(x, y, size, eye) {
+  c.save()
+  c.translate(x, y)
+  c.scale(size / 64, size / 64)
+  c.strokeStyle = c.fillStyle = paper
+  c.lineWidth = 7
+  for (let i = 0; i < 3; i++) {
+    c.save()
+    c.rotate((i * tau) / 3)
+    c.translate(-32, -32)
+    c.stroke(arcPath)
+    c.restore()
+  }
+  c.translate(-32, -32)
+  c.fill(diskPath, 'evenodd')
+  dot(32, 4, eye * 4, red)
+  c.restore()
+}
+function rect(x, y, w, h, color, r = 0) {
+  c.fillStyle = color
+  if (!r) c.fillRect(x, y, w, h)
+  else {
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+  }
+}
+function dot(x, y, r, color) {
+  c.fillStyle = color
+  c.beginPath()
+  c.arc(x, y, r, 0, tau)
+  c.fill()
+}
+function line(x, y, u, v, color, w = 1) {
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(u, v)
+  c.strokeStyle = color
+  c.lineWidth = w
+  c.stroke()
+}
+function label(
+  str,
+  x,
+  y,
+  size,
+  color = paper,
+  font = 'Geist',
+  align = 'left',
+  weight = 400,
+  max = W * 0.87,
+) {
+  c.font = weight + ' ' + size + 'px ' + font
+  c.fillStyle = color
+  c.textAlign = align
+  c.fillText(str, x, y, max)
+  return Math.min(max, c.measureText(str).width)
+}
+function layer(alpha, draw) {
+  c.save()
+  c.globalAlpha *= clamp(alpha)
+  draw()
+  c.restore()
+}
+function crop(x, y, w, h, draw) {
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  draw()
+  c.restore()
+}
+function zoom(s, x = X, y = Y) {
+  c.translate(x, y)
+  c.scale(s, s)
+  c.translate(-x, -y)
+}
+function project(vec3) {
+  const p = vec3.clone().project(camera)
+  return [(1 + p.x) * X, (1 - p.y) * Y]
+}
+function hardware(t) {
+  const end = t >= 52,
+    idx = Math.min(2, Math.floor((t - 6.25) / 2.5))
+  const click = 7.5 + idx * 2.5,
+    dive = ease(t, 14.5, 15)
+  const seat = ease(t, click - 1.25, click - 0.29),
+    lock = ease(t, click - 0.29, click)
+  const leave = idx === 2 ? 0 : ease(t, click + 0.74, click + 1.25)
+  const orbit = ease(t, 5.1, 6.25) * (1 - ease(t, 12.65, 14.55))
+  const shut = ease(t, 52, 54.4),
+    match = ease(t, 53.35, 54.4)
+  const slam = ease(t, 2.25, 2.6) - ease(t, 2.66, 3.94)
+  rig.visible = t < 54.15
+  cloud.visible = t < 2.6
+  if (cloud.visible) drift(t)
+  rig.rotation.set(
+    end ? 0.38 * (1 - shut) : 0.21 * cos(t * 0.72) * (1 - dive),
+    end ? -0.62 * (1 - shut) : 0.59 * cos(t * 0.69) * (1 - orbit) - orbit * (0.99 + 0.16 * sin(t * 2.5)),
+    end ? 1.58 * (1 - shut) : 0.17 * sin(t * 1.47) - 0.42 * slam,
+  )
+  rig.position.set(0, 0, 0)
+  const irisOpen = (0.68 + 0.24 * sin(t * 2)) * (1 - slam)
+  aperture(end ? 1 - ease(t, 52.1, 53.94) : irisOpen)
+  for (const [i, { g }] of barrels.entries()) {
+    g.visible = !end && i === idx
+    g.position.z = (V ? 7.1 : 8.3) * (1 - seat + leave)
+    g.rotation.z = ((lock - 1 - leave) * Math.PI) / 6
+  }
+  const distance = end
+    ? 5.45 + shut * 4.2
+    : 8.7 + 1.25 * cos(t * 1.34) - 2.1 * slam + 2.05 * orbit - 6.55 * dive
+  const d = distance * (V ? 1.34 : 1)
+  const azimuth = end ? 0.14 * (1 - shut) : 0.13 * sin(t * 1.16) * (1 - dive)
+  camera.position.set(d * sin(azimuth), 0, d * cos(azimuth))
+  camera.lookAt(0, 0, 0)
+  rig.position.x = V ? 0 : orbit * 0.92
+  rig.position.y = V && !end ? 0.33 : 0
+  key.position.x = sin(t * 1.55) * 5
+  badge.visible = end && t > 53.35 && t < 54.4
+  const radius = (137.5 * (d - 0.21) * Math.tan((camera.fov * tau) / 720)) / Y
+  badge.scale.setScalar(((2.06 + (radius - 2.06) * match) * ease(t, 53.35, 53.84)) / 32)
+  badge.rotation.z = (1 - match) * 1.4
+  badge.position.z = 0.21 + 1.18 * (1 - match)
+  if (end) rig.scale.setScalar(1 - ease(t, 53.58, 54.16) * 0.998)
+  else rig.scale.setScalar(1)
+  renderer.render(scene, camera)
+  if (end) {
+    layer(match * 0.58, () => rect(0, 0, W, H, ink))
+    return
+  }
+  if (idx < 0) {
+    layer(1 - ease(t, 1.97, 2.53), () => {
+      const p = out((t + 0.08) * 0.77)
+      label('1.7 billion', W * 0.076, H * 0.804 + 45 * (1 - p), V ? 153 : 135, paper, serif)
+      label('PARAMETERS', W * 0.08, H * 0.804 + 65, 30, paper, mono)
+    })
+    const a = ease(t, 2.6, 3.17) - ease(t, 5.55, 6.23)
+    layer(a, () => {
+      const y = V ? H * 0.78 : H * 0.84
+      label('One core.', W * 0.074, y + 34 * (1 - a), V ? 156 : 139, paper, serif)
+      label('LFM3-1.7B  ·  1.05 GB', W * 0.08, y + 70, 30, paper, mono)
+    })
+  } else {
+    const [px, py] = project(barrels[idx].anchor.getWorldPosition(new THREE.Vector3()))
+    const x = V ? W * 0.09 : W * 0.075,
+      y = V ? H * 0.806 : H * 0.68
+    const alpha =
+      ease(t, click - 0.74, click - 0.39) *
+      (1 - ease(t, click + 0.74, click + 1.08) * (idx === 2 ? 0 : 1)) *
+      (1 - ease(t, 13.71, 14.41))
+    layer(alpha, () => {
+      const mid = x + (V ? 600 : 380)
+      line(px, py, mid, y - 104, '#efeae2b0', 1.6)
+      line(mid, y - 104, x, y - 104, paper, 1.5)
+      dot(px, py, 7, red)
+      label(names[idx], x, y + 24 * (1 - alpha), V ? 136 : 95, paper, serif)
+      label(
+        focal[idx] + 'mm   /   ' + (t >= click ? 'LOCKED' : 'MOUNTING'),
+        x,
+        y + 57,
+        28,
+        lock === 1 ? red : paper,
+        mono,
+      )
+    })
+  }
+  layer(1 - dive, () => {
+    label('LINSANG   /   01', W * 0.065, H * 0.103, 24, paper, mono)
+    dot(W * 0.925, H * 0.095, 6 + 2 * cos((t * tau * 118) / 60), red)
+  })
+}
+function header(name, n, t, start, light = false) {
+  const x = 0.076 * W,
+    y = H * 0.105,
+    color = light ? ink : paper
+  label(name, x, y + 25 * (1 - out((t - start) * 2)), V ? 76 : 60, color, serif)
+  label(n, W - x, y - 6, 25, color, mono, 'right')
+  line(x, y + 37, W - x, y + 37, light ? '#bcb8ae' : '#48484c')
+  rect(x, y + 35, (W - 2 * x) * ramp(t, start, start + 5.5), 4, red)
+}
+function site(t) {
+  const p = ease(t, 18.47, 19.37),
+    show = Number(t >= 15.59)
+  const x = W * 0.076,
+    y = V ? 390 : 242,
+    w = V ? W - 2 * x : 1010,
+    h = V ? 834 : 660
+  header('SiteForge', '01   /   35mm', t, 15)
+  zoom(0.97 + 0.044 * ramp(t, 15, 20.5))
+  rect(x - 2, y - 2, w + 4, h + 4, '#48484c', 15)
+  rect(x, y, w, h, ink, 14)
+  layer(p, () => rect(x, y, w, h, paper, 14))
+  const fg = p > 0.48 ? ink : paper
+  label('Forma', x + 47, y + 75, 40, fg, serif)
+  label('Index       Studio       Contact', x + w - 44, y + 69, 22, fg, 'Geist', 'right')
+  line(x + 43, y + 106, x + w - 43, y + 106, '#898989')
+  crop(x, y + 110, w, h - 112, () => {
+    c.save()
+    c.translate(x + w * 0.88, y + h * 0.74)
+    c.rotate(-0.54 + t * 0.12)
+    for (let i = 0; i < 32; i++) {
+      c.rotate(0.054)
+      c.strokeStyle = red
+      c.lineWidth = 3.5
+      c.beginPath()
+      c.ellipse(0, 0, 104 + i * 2, 324, 0, 0, tau)
+      c.stroke()
+    }
+    c.restore()
+    label('Objects in', x + 44, y + 315, 132, fg, serif)
+    label('motion.', x + 44, y + 445, 142, fg, serif, 'left', italic)
+    label('View collection   ↗', x + 54, y + h - 78, 28, fg)
+  })
+  const ax = V ? x : x + w + 78,
+    ay = V ? y + h + 128 : y + 144
+  label('route_probe', ax, ay, 28, grey, mono)
+  label((99.98 * ease(t, 17.85, 18.38)).toFixed(2) + '%', ax, ay + 112, 100, paper, serif)
+  label('DeltaLock', ax, ay + 215, 34, paper, 'Geist', 'left', 500)
+  rect(ax - 9, ay + 256, 397 * ease(t, 18.21, 18.54), 65, red, 5)
+  label(p || t > 18.3 ? '"mode": "light"' : '"mode": "dark"', ax + 10, ay + 300, 32, paper, mono)
+  const bx = X - (V ? 441 : 520),
+    by = V ? 270 : 176
+  const open = show * (1 - ease(t, 18.76, 19.25))
+  layer(open, () => {
+    zoom(0.94 + 0.06 * open, X, by + 56)
+    c.shadowBlur = 40
+    c.shadowColor = '#0009'
+    rect(bx, by, 2 * (X - bx), 113, '#2a2a2e', 16)
+    c.shadowBlur = 0
+    const text = 'Switch hero to warm paper'.slice(0, Math.floor(ramp(t, 16.2, 18) * 25))
+    const len = label(text, bx + 41, by + 72, 37, paper)
+    if (cos(t * 13) > -0.42) rect(bx + 44 + len, by + 34, 3, 48, red)
+    label('0 ms', W - bx - 33, by + 69, 26, grey, mono, 'right')
+  })
+  const u = ease(t, 15, 15.59),
+    v = ease(t, 16, 18.84)
+  const mx = x + 114 + (X - x - 240) * u + v * (ax - X + 552),
+    my = y + h - 165 + (by - y - h + 235) * u + v * (ay + 281 - by)
+  c.translate(mx, my)
+  const arrow = new Path2D('M0 0L10 43L19 30L37 29Z')
+  c.strokeStyle = ink
+  c.lineWidth = 6
+  c.stroke(arrow)
+  c.fillStyle = paper
+  c.fill(arrow)
+  layer(1 - ease(t, 16.1, 16.48), () => {
+    rect(38, 26, 208, 59, paper, 8)
+    label('Alt+Space', 142, 66, 29, ink, mono, 'center')
+  })
+}
+
+function receipt(t) {
+  header('DocVault', '02   /   50mm', t, 20.5, true)
+  const scan = ramp(t, 20.8, 23.6),
+    a = -0.083 + 0.047 * scan
+  const x = V ? X : 515,
+    y = (V ? 676 : 595) + 22 * cos(t * 1.54)
+  const left = V ? 127 : 1030,
+    right = V ? 953 : 1750,
+    top = V ? 1255 : 346
+  const prices = ['$36.00', '$25.00', '$6.10', '$67.10']
+  const items = ['Oak board', 'Walnut trim', 'Sales tax', 'Total']
+  const beam = -301 + scan * 602
+  c.save()
+  c.translate(x, y)
+  c.rotate(a)
+  c.shadowColor = '#35261838'
+  c.shadowBlur = 47
+  c.shadowOffsetY = 17
+  rect(-319, -338, 638, 676, '#fffdf6')
+  c.shadowColor = 'transparent'
+  for (let i = 0; i < 58; i++) dot(-315 + 11 * i, 338, 5.6, paper)
+  label('Northwind Timber Co.', 0, -224, 55, ink, serif, 'center')
+  label('RECEIPT    /    00482', 0, -162, 24, ink, mono, 'center')
+  c.setLineDash([8, 8])
+  for (const row of [-105, 149]) line(-264, row, 264, row, grey, 2)
+  c.setLineDash([])
+  for (let i = 0; i < 4; i++) {
+    const v = -39 + i * 84
+    label(items[i], -260, v, 33, ink, mono)
+    label(prices[i], 260, v, 33, beam > v ? '#bfbcb3' : ink, mono, 'right')
+  }
+  layer(ease(t, 20.7, 20.91) * (1 - ease(t, 23.6, 23.85)), () => {
+    const glow = c.createLinearGradient(0, beam - 88, 0, beam)
+    glow.addColorStop(0, '#e84c2200')
+    glow.addColorStop(1, '#e84c2244')
+    rect(-319, beam - 88, 638, 88, glow)
+    c.shadowColor = red
+    c.shadowBlur = 16
+    c.shadowOffsetY = 0
+    rect(-344, beam - 3, 688, 6, red)
+  })
+  c.restore()
+  label('Ledger', left, top - 86, 64, ink, serif)
+  for (let i = 0; i < 4; i++) {
+    const v = -39 + i * 84,
+      dest = top + i * 94
+    const p = ease(t, 20.8 + ((v + 301) / 602) * 2.8, 21.42 + ((v + 301) / 602) * 2.8)
+    line(left, dest + 27, right, dest + 27, '#b9b6ae', 1.5)
+    label(items[i], left, dest, 34, ink)
+    if (p > 0) {
+      const u = 1 - p
+      const sx = x + 260 * cos(a) - v * sin(a),
+        sy = y + 260 * sin(a) + v * cos(a)
+      // Quadratic flight from the rotated price baseline to the ledger.
+      const cx = (sx + right) / 2 + (V ? 100 : 82),
+        cy = (sy + dest) / 2 - (V ? 120 : 350)
+      label(
+        prices[i],
+        sx * u * u + 2 * u * p * cx + right * p * p,
+        sy * u * u + 2 * u * p * cy + dest * p * p,
+        33 + 9 * p,
+        p === 1 ? ink : red,
+        mono,
+        'right',
+        500,
+      )
+    }
+  }
+  const stamp = out((t - 23.94) * 2.9)
+  layer(stamp, () => {
+    c.translate((left + right) / 2, top + 417)
+    c.rotate(-0.043)
+    c.scale(1.45 - 0.45 * stamp, 1.45 - 0.45 * stamp)
+    c.strokeStyle = green
+    c.lineWidth = 4
+    c.strokeRect(-273, -52, 546, 104)
+    label('✓  0¢ drift · 98.0%', 0, 14, 40, green, mono, 'center', 500)
+  })
+}
+
+function voice(t) {
+  header('HumanVoice', '03   /   85mm', t, 25.5)
+  const raw = V
+    ? [
+        "<think>Here's a",
+        'banger!</think> 🚀',
+        'Supercharge your',
+        'workflow with',
+        '#LocalAI #EdgeAI',
+        '— pure magic!!',
+      ]
+    : [
+        "<think>Here's a banger!</think> 🚀",
+        'Supercharge your workflow with',
+        '#LocalAI #EdgeAI — pure magic!!',
+      ]
+  const clean = V
+    ? [
+        'I started a draft',
+        'on the train and',
+        'finished it on the',
+        'platform. The model',
+        'ran on the CPU',
+        'the whole way.',
+      ]
+    : [
+        'I started a draft on the train and',
+        'finished it on the platform. The',
+        'model ran on the CPU the whole way.',
+      ]
+  const p = ramp(t, 26.8, 29),
+    x = W * 0.076,
+    blade = x - 24 + (W - 2 * x + 48) * p
+  const y = V ? 547 : 389,
+    dy = V ? 144 : 142
+  zoom(0.973 + 0.054 * ramp(t, 25.5, 31))
+  crop(0, 0, blade, H, () => {
+    clean.forEach((str, i) => label(str, x, y + i * dy, V ? 112 : 110, paper, serif))
+  })
+  const size = V ? 77 : 76,
+    advance = size * 0.6
+  raw.forEach((str, i) => {
+    Array.from(str).forEach((ch, j) => {
+      const u = x + j * advance,
+        v = y + i * dy
+      const age = ((blade - u - advance * 0.45) / W) * 2.2
+      if (age < 0 && ch === '🚀') {
+        // Draw the rocket explicitly so the raw line works without system emoji.
+        c.save()
+        c.translate(u + 21, v - 29)
+        c.rotate(0.72)
+        c.fillStyle = paper
+        c.fill(new Path2D('M0 -38 Q18 -24 13 9 L22 24 9 19 -9 19 -22 24 -13 9 Q-18 -24 0 -38'))
+        dot(0, -10, 7, ink)
+        c.fillStyle = red
+        c.fill(new Path2D('M-7 22 L0 39 7 22Z'))
+        c.restore()
+      } else if (age < 0) label(ch, u, v, size, i === 0 ? '#9999a1' : paper, mono, 'left', 500)
+      else if (ch !== ' ' && age < 0.39) {
+        layer(1 - age / 0.39, () => {
+          for (let k = 0; k < 27; k++) {
+            const id = (i * 100 + j) * 31 + k
+            const r = noise(id)
+            rect(
+              u + r * advance + age * (112 + noise(id + 1) * 453),
+              v - noise(id + 2) * size + age * (r - 0.5) * 624 + age * age * 390,
+              2 + r * 6,
+              3 + r * 4,
+              k % 4 ? red : paper,
+            )
+          }
+        })
+      }
+    })
+  })
+  layer(ease(t, 26.58, 26.81) * (1 - ease(t, 29, 29.26)), () => {
+    c.shadowColor = red
+    c.shadowBlur = 25
+    rect(blade - 3, y - 140, 6, dy * raw.length + 71, red)
+    rect(blade - 1, y - 140, 2, dy * raw.length + 71, '#ffb897')
+  })
+  ;['TAGS', 'EMOJI', 'HASHTAGS', 'HYPE'].forEach((name, i) => {
+    const u = x + i * W * 0.221,
+      v = H * 0.844
+    const left = 1 - ease(p, 0.11 * i, 0.62 + 0.12 * i)
+    label(name, u, v - 68, 23, grey, mono)
+    label(String(Math.ceil([2, 1, 2, 3][i] * left)), u, v + 8, 64, paper, mono)
+    rect(u, v + 38, W * 0.178, 5, '#343438')
+    rect(u, v + 38, W * 0.178 * left, 5, red)
+  })
+}
+
+function benchmarks(t) {
+  const race = t < 37.5,
+    patch = t >= 37.5 && t < 41
+  const start = race ? 31 : patch ? 37.5 : 41
+  const title = race ? 'DocVault 200' : patch ? 'SiteForge Patch' : 'HumanVoice 71'
+  header(title, race ? 'LATENCY' : patch ? 'PATCH PASS' : 'HONEST CUT', t, start, patch)
+  const color = patch ? ink : paper
+  const l = 'Linsang 1.7B',
+    q = 'Qwen3-14B',
+    g = 'Gemma-4-12B'
+  const rows = race
+    ? [
+        [l, 1.22, 98],
+        [q + ' (14.77B)', 7.91, 60],
+        [g + ' (11.96B)', 9.14, 76.5],
+      ]
+    : patch
+      ? [
+          [l, 90],
+          [g, 40],
+          [q, 30],
+          ['Raw LFM3', 10],
+        ]
+      : [
+          ['Gemma-12B', 100],
+          [l + ' v2-clean', 93],
+          ['Qwen-14B', 77.5],
+          ['Raw LFM3', 2.8],
+        ]
+  const clock = t < 32.3 ? 1.22 * ramp(t, 31.4, 32.3) : 1.22 + 7.92 * ramp(t, 32.3, 37.09)
+  const x = 0.079 * W,
+    w = W - 2 * x
+  zoom(0.979 + 0.032 * ramp(t, start, race ? 37.5 : patch ? 41 : 44))
+  if (race) {
+    label(clock.toFixed(2) + ' s', x, V ? 512 : 350, V ? 197 : 158, paper, serif)
+    label('ELAPSED', W - x, V ? 505 : 344, 25, grey, mono, 'right')
+  }
+  rows.forEach(([name, value, score], i) => {
+    const accent = name.startsWith(l) ? red : color
+    const progress = race ? clamp(clock / value) : out((t - start - 0.107 * i) / 1.21)
+    const y = (race ? (V ? 758 : 484) : V ? 502 : 300) + i * (V ? 257 : race ? 182 : 166)
+    label(name, x, y, V ? 46 : 48, accent, 'Geist', 'left', 500)
+    const stats = race
+      ? Math.min(value, clock).toFixed(2) + ' s' + (progress === 1 ? ' · ' + score.toFixed(1) + '%' : '')
+      : (progress * value).toFixed(1) + '%'
+    label(stats, W - x, y + (V ? 74 : 0), V ? 45 : 47, accent, mono, 'right', 500)
+    const by = y + (V ? 115 : 41),
+      length = w * (race ? progress : (progress * value) / 100)
+    rect(x, by, w, 22, patch ? '#d8d4cc' : '#303035')
+    rect(x, by, length, 22, accent)
+    if (race) rect(x + length - 2, by - 10, 4, 42, accent)
+  })
+  const note = race
+    ? 'T4   /   Linsang FP16   ·   Qwen and Gemma NF4'
+    : patch
+      ? 'Full DeltaLock schema supplied to all'
+      : '96.2% strict53 win vs raw  ·  0 closed-LLM rows'
+  label(note, x, H * 0.926, V ? 30 : 28, patch ? ink : grey, mono)
+}
+function cuts(t) {
+  const i = Math.min(4, Math.floor((t - 44) / 1.5)),
+    dt = t - 44 - i * 1.5
+  const fg = i % 2 ? paper : ink,
+    x = W * 0.076
+  const values = ['1,252 MiB', '18.35 tok/s', '3.21×', '0']
+  const notes = [
+    'Idle laptop RAM · 0 GPU',
+    'Intel CPU decode · Offline',
+    'PrefixFreeze · 4.64 ms MicroIndex',
+    'Cloud APIs · Closed-LLM rows · Critical bugs',
+  ]
+  const beat = (dt * 118) / 60
+  const p = out(dt * 2.2)
+  zoom(0.92 + 0.08 * p + 0.036 * dt)
+  // Rotating engraved scale with a fixed index.
+  c.save()
+  c.translate(X, H * 1.27)
+  c.rotate(0.22 * dt + 0.29 * p)
+  for (let j = 0; j < 240; j++) {
+    c.rotate(tau / 240)
+    rect(-1, -H * 0.503, 2, j % 5 ? 23 : 55, fg)
+  }
+  c.restore()
+  rect(X - 4, H * 0.736, 8, 86 + 29 * cos(beat * tau), red)
+  if (i === 4) {
+    const lines = V
+      ? ['Bounded craft.', 'Verified in', 'pure Rust.']
+      : ['Bounded craft.', 'Verified in pure Rust.']
+    lines.forEach((s, j) => {
+      const y = Y + (j - (lines.length - 1) / 2) * (V ? 172 : 181)
+      crop(0, y - 153, W, 196, () =>
+        label(
+          s,
+          X,
+          y + 201 * (1 - out((dt - j * 0.13) * 1.85)),
+          V ? 146 : 170,
+          fg,
+          serif,
+          'center',
+          italic,
+        ),
+      )
+    })
+  } else {
+    const size = V ? [221, 211, 360, 540][i] : [424, 399, 470, 522][i]
+    const base = H * 0.535
+    crop(0, 0, W, base + size * 0.18, () =>
+      label(values[i], X, base + (1 - p) * size * 1.24, size, fg, serif, 'center'),
+    )
+    label(notes[i], X + 130 * (1 - p), H * 0.644, V ? 37 : 46, fg, 'Geist', 'center')
+  }
+  label('LINSANG   /   V1.0', x, H * 0.124, 24, fg, mono)
+  label('0' + (i + 1) + '   —   05', W - x, H * 0.124, 24, fg, mono, 'right')
+}
+function lockup(t) {
+  const move = ease(t, 54.4, 55.74),
+    eye = out((t - 55.6) * 4)
+  const s = 1 + 0.031 * ramp(t, 55.6, 60)
+  zoom(s)
+  mark(X, Y - move * (V ? 348 : 213), 275 - 67 * move, eye)
+  layer(ease(t, 55.03, 55.9), () => {
+    const y = Y + (V ? 43 : 109) + 46 * (1 - move)
+    label('Linsang', X, y, V ? 252 : 213, paper, serif, 'center')
+    label('v1.0', X + (V ? 349 : 330), y - (V ? 145 : 126), 31, red, mono)
+    label('Twarga AI Labs', X, y + (V ? 146 : 107), V ? 53 : 42, paper, 'Geist', 'center', 500)
+  })
+  layer(ease(t, 55.81, 56.64), () =>
+    label('MIT OR Apache-2.0 · github.com/Twarga/linsang', X, H * 0.882, 30, grey, mono, 'center'),
+  )
+  layer(ease(t, 59.2, 60), () => rect(-W, -H, 3 * W, 3 * H, 'black'))
+}
+
+export function setFrame(t, aspect = '16x9') {
+  const vertical = aspect === '9x16'
+  if (V !== vertical) {
+    V = vertical
+    W = hud.width = V ? 1080 : 1920
+    H = hud.height = V ? 1920 : 1080
+    X = W / 2
+    Y = H / 2
+    camera.aspect = W / H
+    camera.fov = V ? 48 : 34
+    camera.updateProjectionMatrix()
+    renderer.setSize(W, H, false)
+  }
+  c.clearRect(0, 0, W, H)
+  c.save()
+  const physical = t < 15 || (t >= 52 && t < 54.4)
+  gl.style.visibility = physical ? 'visible' : 'hidden'
+  if (physical) hardware(t)
+  else {
+    const bone =
+      (t >= 20.5 && t < 25.5) ||
+      (t >= 37.5 && t < 41) ||
+      (t >= 44 && t < 52 && Math.floor((t - 44) / 1.5) % 2 === 0)
+    rect(0, 0, W, H, bone ? paper : ink)
+    if (t < 20.5) site(t)
+    else if (t < 25.5) receipt(t)
+    else if (t < 31) voice(t)
+    else if (t < 44) benchmarks(t)
+    else if (t < 52) cuts(t)
+    else lockup(t)
+  }
+  c.restore()
+}
+renderer.compile(scene, camera)
